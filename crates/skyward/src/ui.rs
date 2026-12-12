@@ -752,7 +752,6 @@ fn folder_refused(e: &anyhow::Error) -> FolderRefused {
 fn part(step: Step) -> Part {
     match step {
         Step::Data => Part::Data,
-        Step::DataKeepingMedia => Part::DataKeepingMedia,
         Step::Cache => Part::Cache,
         Step::Metadata => Part::Metadata,
         Step::AppData => Part::AppData,
@@ -1086,7 +1085,13 @@ fn show_closed(app: &mut App, closed: &[Closed], now: u64) -> Result<()> {
 /// room cannot be read for half a minute after the pages come up with a
 /// screen lock kept.
 fn read_data_room(info: &mut skyward_info::DeviceInfo) {
-    info.storage.free = mount::space(Path::new(skyward_crypto::data::MOUNT)).ok().map(|space| space.free);
+    let Ok(room) = mount::space(Path::new(skyward_crypto::data::MOUNT)) else { return };
+    match &mut info.storage {
+        Some(storage) => storage.free = Some(room.available),
+        // The readings have not been taken yet: the partition's room alone
+        // is known, and the rest comes with them.
+        None => info.storage = Some(skyward_info::Storage { total: room.total, free: Some(room.available) }),
+    }
 }
 
 /// What the file manager lists for a folder: its entries, folders and
