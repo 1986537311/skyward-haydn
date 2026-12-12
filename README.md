@@ -46,7 +46,7 @@ features and adds the Ace 5 Pro port and the features below.
 
 ### From upstream Skyward
 
-These come from [Skyward](https://github.com/kirklin/skyward) 0.5.1 and are not
+These come from [Skyward](https://github.com/kirklin/skyward) 0.6.1 and are not
 specific to this port:
 
 - **Dual boot** a second system beside the installed one, and switch from the home page.
@@ -57,7 +57,8 @@ specific to this port:
 - **Back up and restore** the system, apps, photos, the baseband and IMEI.
 - **Browse files and open a root terminal** on the phone.
 - **Connect over MTP, ADB and fastbootd**.
-- **Wipe data** with every choice spelling out what it removes.
+- **Wipe data** with every choice spelling out what it removes, and a factory reset that
+  can keep internal storage or only the backups, the screen lock unchanged.
 - **Replace the stock recovery**: handle the system's recovery requests and, with **Flash Skyward again** on, write Skyward back after a system update or a zip that overwrites the recovery partitions.
 - **Reinstall a system** when super holds none.
 - **Search**, advanced tools (mount partitions, fix SELinux contexts, check filesystems, export logs, read the system update state), and an About page with battery health and charge cycles.
@@ -66,7 +67,7 @@ specific to this port:
 
 ### Added by this fork
 
-These are the changes this fork adds on top of upstream 0.5.1 (`43ec6da`):
+These are the changes this fork adds on top of upstream 0.6.1 (`fdabdfe`):
 
 - **OnePlus Ace 5 Pro support** (`hummer`, PKR110), with the device config and hardware bring-up described below.
 - **Virtual SD card support for the multi-system toolbox**: mounts the shared `rannki` partition the toolbox keeps in the phone's own storage (at `/rannkiSD` in recovery); packages/modules can be picked from the card, backups can be saved to it, and it is exposed as a second storage over MTP. No entries appear when the partition is absent.
@@ -74,7 +75,6 @@ These are the changes this fork adds on top of upstream 0.5.1 (`43ec6da`):
 - **Pull-down control centre**: pull down from the status bar on any page for switches for Wi-Fi (naming the network it is joined to), file transfer (MTP) and the dark theme, and sliders for brightness and vibration strength; how far and how fast the pull was decides whether it stays open.
 - **Remembered Wi-Fi networks**: optionally keep a network's password in `/metadata/skyward/wifi`; the Wi-Fi page's **Connect at startup** switch (on by default) joins the strongest remembered network at the next start, only where a password is kept. Forgetting a network takes its saved password with it, and the Security section removes every remembered network.
 - **Kept screen lock**: the decrypt page opens on start, returns to the page it came from, and can keep the screen lock in `/metadata/skyward/unlock` for the next starts; the Security section removes it.
-- **Factory reset that keeps internal storage**, alongside the upstream wipe choices.
 - **This fork's releases**: the build and release workflow packs the image on the stock recovery in `stock/hummer`, publishes it here, and Skyward's updater looks for this fork's newest release.
 
 ### The Ace 5 Pro port

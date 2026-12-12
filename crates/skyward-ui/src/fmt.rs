@@ -366,7 +366,6 @@ pub fn data(l: Lang, d: &Data) -> &'static str {
 pub fn part(l: Lang, p: Part) -> &'static str {
     l.pick(match p {
         Part::Data => texts::wipe::part::DATA,
-        Part::DataKeepingMedia => texts::wipe::part::DATA,
         Part::Cache => texts::wipe::part::CACHE,
         Part::Metadata => texts::wipe::part::METADATA,
         Part::AppData => texts::wipe::part::APP_DATA,
@@ -376,6 +375,11 @@ pub fn part(l: Lang, p: Part) -> &'static str {
         Part::Art => texts::wipe::part::ART,
         Part::Logs => texts::wipe::part::LOGS,
         Part::Updates => texts::wipe::part::UPDATES,
+        Part::Modules => texts::wipe::part::MODULES,
+        Part::Systems => texts::wipe::part::SYSTEMS,
+        Part::Apps => texts::wipe::part::APPS,
+        Part::Settings => texts::wipe::part::SETTINGS,
+        Part::Storage => texts::wipe::part::STORAGE,
     })
 }
 
@@ -446,7 +450,6 @@ pub fn erase_stop(l: Lang, s: &EraseStop) -> (String, Option<String>) {
         EraseStop::Failed(p, why) => {
             let what = said(match p {
                 Part::Data => failed::DATA,
-                Part::DataKeepingMedia => failed::DATA,
                 Part::Cache => failed::CACHE,
                 Part::Metadata => failed::METADATA,
                 Part::AppData => failed::APP_DATA,
@@ -456,6 +459,11 @@ pub fn erase_stop(l: Lang, s: &EraseStop) -> (String, Option<String>) {
                 Part::Art => failed::ART,
                 Part::Logs => failed::LOGS,
                 Part::Updates => failed::UPDATES,
+                Part::Modules => failed::MODULES,
+                Part::Systems => failed::SYSTEMS,
+                Part::Apps => failed::APPS,
+                Part::Settings => failed::SETTINGS,
+                Part::Storage => failed::STORAGE,
             });
             (what, Some(why.clone()))
         }
