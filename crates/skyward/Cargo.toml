@@ -22,12 +22,14 @@ skyward-info = { path = "../skyward-info" }
 skyward-install = { path = "../skyward-install" }
 skyward-sys = { path = "../skyward-sys" }
 skyward-lp = { path = "../skyward-lp" }
-skyward-net = { path = "../skyward-net" }
 
 [dev-dependencies]
 tempfile = "3.27.0"
 zip = { version = "8.6.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 zstd = { version = "0.14.3", default-features = false }
+
+[target.'cfg(target_os = "android")'.dev-dependencies]
+httparse = "1.10.1"
 
 [target.'cfg(target_os = "android")'.dependencies]
 evdev = "0.13.2"
@@ -45,4 +47,5 @@ skyward-omapi = { path = "../skyward-omapi" }
 skyward-programs = { path = "../skyward-programs" }
 skyward-root = { path = "../skyward-root" }
 skyward-systems = { path = "../skyward-systems" }
+skyward-net = { path = "../skyward-net" }
 ureq = { version = "=3.5.0", default-features = false }

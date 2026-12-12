@@ -8,7 +8,7 @@ use crate::package::PhoneCheck;
 use anyhow::{ensure, Context, Result};
 use skyward_vab::Slot;
 use std::fs::File;
-use std::io::{Cursor, Read};
+use std::io::{Cursor, Read, Seek};
 use std::path::{Path, PathBuf};
 
 const PARTITION: &str = "recovery";
@@ -23,6 +23,14 @@ pub fn unzip(path: &Path) -> Result<Vec<u8>> {
     let mut image = Vec::with_capacity(entry.size() as usize);
     entry.read_to_end(&mut image).context("unzip the image")?;
     Ok(image)
+}
+
+/// The phone the Skyward in `image` is packed for, by its codename; none
+/// where the image is no Skyward recovery.
+pub fn made_for<R: Read + Seek>(image: &mut R) -> Result<Option<String>> {
+    let Some(config) = image::device_config(image).context("look into the image")? else { return Ok(None) };
+    let config = std::str::from_utf8(&config).context("the image's device configuration is not text")?;
+    skyward_config::codename(config).context("read the image's device configuration").map(Some)
 }
 
 /// Check that `image` is Skyward, packed for the phone `check` names: the

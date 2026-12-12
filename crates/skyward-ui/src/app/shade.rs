@@ -179,9 +179,9 @@ mod tests {
         app.frame(f, i);
         // Pulled down from the status bar and let go.
         let t = app.theme();
-        app.touch(Touch::Down(W as f32 / 2.0, 5.0), f, 0);
-        app.touch(Touch::Move(W as f32 / 2.0, crate::shade::height(&t)), f, 100);
-        app.touch(Touch::Up, f, 200);
+        app.touch(Touch::Down(0, W as f32 / 2.0, 5.0), f, 0);
+        app.touch(Touch::Move(0, W as f32 / 2.0, crate::shade::height(&t)), f, 100);
+        app.touch(Touch::Up(0), f, 200);
         app.tick(2000);
         assert_eq!(app.shade.level, 1.0, "it stays open");
         app
@@ -197,8 +197,8 @@ mod tests {
     /// Tap the control centre's switch that does `action`.
     fn tap_shade(app: &mut App, f: &Fonts, i: &DeviceInfo, action: Action, now: u64) -> Vec<Effect> {
         let (x, y) = spot_of(app, f, i, action);
-        let mut fx = app.touch(Touch::Down(x, y), f, now);
-        fx.extend(app.touch(Touch::Up, f, now));
+        let mut fx = app.touch(Touch::Down(0, x, y), f, now);
+        fx.extend(app.touch(Touch::Up(0), f, now));
         fx
     }
 
@@ -208,27 +208,27 @@ mod tests {
         let mut app = App::new(Screen::Home, W, H, PPD);
         let t = app.theme();
         assert!(!app.shade_shown());
-        app.touch(Touch::Down(W as f32 / 2.0, 5.0), &f, 0);
-        app.touch(Touch::Move(W as f32 / 2.0, 100.0), &f, 50);
+        app.touch(Touch::Down(0, W as f32 / 2.0, 5.0), &f, 0);
+        app.touch(Touch::Move(0, W as f32 / 2.0, 100.0), &f, 50);
         assert!(app.shade.level > 0.05 && app.shade.level < 0.5, "it follows the finger: {}", app.shade.level);
-        app.touch(Touch::Up, &f, 100);
+        app.touch(Touch::Up(0), &f, 100);
         app.tick(3000);
         assert_eq!(app.shade.level, 0.0, "short of half, it shuts again");
         // A pull past half stays, and a tap under the sheet shuts it.
-        app.touch(Touch::Down(W as f32 / 2.0, 5.0), &f, 4000);
-        app.touch(Touch::Move(W as f32 / 2.0, crate::shade::height(&t)), &f, 4350);
-        app.touch(Touch::Up, &f, 4400);
+        app.touch(Touch::Down(0, W as f32 / 2.0, 5.0), &f, 4000);
+        app.touch(Touch::Move(0, W as f32 / 2.0, crate::shade::height(&t)), &f, 4350);
+        app.touch(Touch::Up(0), &f, 4400);
         app.tick(6000);
         assert_eq!(app.shade.level, 1.0);
         let low = (W as f32 / 2.0, t.m.h as f32 * 0.85);
-        app.touch(Touch::Down(low.0, low.1), &f, 7000);
-        app.touch(Touch::Up, &f, 7050);
+        app.touch(Touch::Down(0, low.0, low.1), &f, 7000);
+        app.touch(Touch::Up(0), &f, 7050);
         app.tick(8000);
         assert_eq!(app.shade.level, 0.0, "a tap on the page under it shuts it");
         // Opened again, the back key shuts it and leaves the page.
-        app.touch(Touch::Down(W as f32 / 2.0, 5.0), &f, 9000);
-        app.touch(Touch::Move(W as f32 / 2.0, crate::shade::height(&t)), &f, 9350);
-        app.touch(Touch::Up, &f, 9400);
+        app.touch(Touch::Down(0, W as f32 / 2.0, 5.0), &f, 9000);
+        app.touch(Touch::Move(0, W as f32 / 2.0, crate::shade::height(&t)), &f, 9350);
+        app.touch(Touch::Up(0), &f, 9400);
         app.tick(11_000);
         assert_eq!(app.shade.level, 1.0);
         assert_eq!(app.key(Key::Back, 12_000), vec![], "the page is left where it is");
@@ -257,16 +257,16 @@ mod tests {
         let lay = crate::shade::layout(&t, &app.state, app.shade_top(&t));
         let (_, _, track, _) = *lay.sliders.iter().find(|(which, ..)| *which == Slider::Brightness).expect("a brightness slider");
         let (x, y) = (track.x + track.w * 0.75, track.y + track.h / 2.0);
-        app.touch(Touch::Down(x, y), &f, 4000);
-        app.touch(Touch::Move(x, y), &f, 4050);
+        app.touch(Touch::Down(0, x, y), &f, 4000);
+        app.touch(Touch::Move(0, x, y), &f, 4050);
         assert!((app.state.brightness - 0.75).abs() < 0.01, "the brightness follows: {}", app.state.brightness);
-        assert!(app.touch(Touch::Up, &f, 4100).is_empty());
+        assert!(app.touch(Touch::Up(0), &f, 4100).is_empty());
         let (_, _, track, _) = *lay.sliders.iter().find(|(which, ..)| *which == Slider::Vibration).expect("a vibration slider");
         let (x, y) = (track.x + track.w * 0.4, track.y + track.h / 2.0);
-        app.touch(Touch::Down(x, y), &f, 5000);
-        app.touch(Touch::Move(x, y), &f, 5050);
+        app.touch(Touch::Down(0, x, y), &f, 5000);
+        app.touch(Touch::Move(0, x, y), &f, 5050);
         assert!((app.state.vibration - 0.4).abs() < 0.01);
-        assert_eq!(app.touch(Touch::Up, &f, 5100), vec![Effect::Haptic], "the motor at the strength set");
+        assert_eq!(app.touch(Touch::Up(0), &f, 5100), vec![Effect::Haptic], "the motor at the strength set");
     }
 
     #[test]
@@ -274,23 +274,23 @@ mod tests {
         let (f, i) = (fonts(), info());
         let mut app = App::new(Screen::Home, W, H, PPD);
         // Sixteen pixels in eight milliseconds: fast enough to open it.
-        app.touch(Touch::Down(W as f32 / 2.0, 5.0), &f, 0);
-        app.touch(Touch::Move(W as f32 / 2.0, 21.0), &f, 8);
-        app.touch(Touch::Up, &f, 12);
+        app.touch(Touch::Down(0, W as f32 / 2.0, 5.0), &f, 0);
+        app.touch(Touch::Move(0, W as f32 / 2.0, 21.0), &f, 8);
+        app.touch(Touch::Up(0), &f, 12);
         app.tick(2000);
         assert_eq!(app.shade.level, 1.0, "a quick flick opens it, short as it was");
         // Open, a quick push back up shuts it, far down as it was.
-        app.touch(Touch::Down(W as f32 / 2.0, 290.0), &f, 4000);
-        app.touch(Touch::Move(W as f32 / 2.0, 270.0), &f, 4008);
-        app.touch(Touch::Up, &f, 4012);
+        app.touch(Touch::Down(0, W as f32 / 2.0, 290.0), &f, 4000);
+        app.touch(Touch::Move(0, W as f32 / 2.0, 270.0), &f, 4008);
+        app.touch(Touch::Up(0), &f, 4012);
         app.tick(6000);
         assert_eq!(app.shade.level, 0.0, "a quick push shuts it");
         // Pulled up and back down before letting go, it stays open.
         let mut app = opened_shade(&f, &i);
-        app.touch(Touch::Down(W as f32 / 2.0, 290.0), &f, 10_000);
-        app.touch(Touch::Move(W as f32 / 2.0, 200.0), &f, 10_008);
-        app.touch(Touch::Move(W as f32 / 2.0, 210.0), &f, 10_012);
-        app.touch(Touch::Up, &f, 10_016);
+        app.touch(Touch::Down(0, W as f32 / 2.0, 290.0), &f, 10_000);
+        app.touch(Touch::Move(0, W as f32 / 2.0, 200.0), &f, 10_008);
+        app.touch(Touch::Move(0, W as f32 / 2.0, 210.0), &f, 10_012);
+        app.touch(Touch::Up(0), &f, 10_016);
         app.tick(12_000);
         assert_eq!(app.shade.level, 1.0, "pulled back down, it stays open");
     }
@@ -300,15 +300,15 @@ mod tests {
         let (f, i) = (fonts(), info());
         let mut app = opened_shade(&f, &i);
         let (x, y) = (W as f32 / 2.0, H as f32 * 0.85);
-        app.touch(Touch::Down(x, y), &f, 5000);
-        app.touch(Touch::Move(x, y - 60.0), &f, 5050);
-        app.touch(Touch::Move(x, y), &f, 5100);
-        app.touch(Touch::Up, &f, 5150);
+        app.touch(Touch::Down(0, x, y), &f, 5000);
+        app.touch(Touch::Move(0, x, y - 60.0), &f, 5050);
+        app.touch(Touch::Move(0, x, y), &f, 5100);
+        app.touch(Touch::Up(0), &f, 5150);
         app.tick(7000);
         assert_eq!(app.shade.level, 1.0, "back where it began, it stays open");
         // A tap there, without moving, still shuts it.
-        app.touch(Touch::Down(x, y), &f, 8000);
-        app.touch(Touch::Up, &f, 8050);
+        app.touch(Touch::Down(0, x, y), &f, 8000);
+        app.touch(Touch::Up(0), &f, 8050);
         app.tick(10_000);
         assert_eq!(app.shade.level, 0.0);
     }
@@ -334,9 +334,9 @@ mod tests {
         let mut app = opened_shade(&f, &i);
         // Taken from fully open up a little and let go slowly: it comes
         // back rather than shutting.
-        app.touch(Touch::Down(W as f32 / 2.0, 680.0), &f, 5000);
-        app.touch(Touch::Move(W as f32 / 2.0, 580.0), &f, 5300);
-        app.touch(Touch::Up, &f, 5350);
+        app.touch(Touch::Down(0, W as f32 / 2.0, 680.0), &f, 5000);
+        app.touch(Touch::Move(0, W as f32 / 2.0, 580.0), &f, 5300);
+        app.touch(Touch::Up(0), &f, 5350);
         assert!(app.shade.level < 1.0, "pulled up from open: {}", app.shade.level);
         app.tick(8000);
         assert_eq!(app.shade.level, 1.0, "it springs back open");

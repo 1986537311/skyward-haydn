@@ -107,7 +107,7 @@ fastboot reboot recovery
 
 data 分区加密时，第一次启动会停在解密页。可以勾选记住密码，密码保存在 `/metadata/skyward/unlock`，仅 root 可读。
 
-> **ADB 是无授权 root shell。** 手机处于 Skyward 时，任何人拿到手机和数据线都能访问存储。请不要在 recovery 中无人看管手机。
+> **ADB 是无授权 root shell。** 手机处于 Skyward 时，任何人拿到手机和数据线都能访问存储。请不要在 recovery 中无人看管手机。在**设置**中关闭 **adb 调试** 后，重启也保持关闭；`adb sideload`、文件传输和 fastboot 仍然可用。
 
 ## 更新
 
@@ -201,4 +201,4 @@ Skyward 由 Kirk Lin 和贡献者编写：<https://github.com/kirklin/skyward>�
 
 ## 许可证
 
-[GPL-3.0-or-later](LICENSE)
+[AGPL-3.0-or-later](LICENSE)

@@ -130,7 +130,9 @@ by root alone.
 
 > **ADB is a root shell without authorization.** While the phone is in
 > Skyward, anyone with the phone and a cable can reach its storage. Do not
-> leave it unattended in recovery.
+> leave it unattended in recovery. **adb debugging** in Settings turns it
+> off, and it stays off across restarts; `adb sideload`, file transfer and
+> fastboot work either way.
 
 ## Updating
 
@@ -256,4 +258,4 @@ configuration and release workflow live in this fork and were made by
 
 ## License
 
-[GPL-3.0-or-later](LICENSE)
+[AGPL-3.0-or-later](LICENSE)
