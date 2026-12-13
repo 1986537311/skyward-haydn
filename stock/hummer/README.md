@@ -1,7 +1,7 @@
 # The Ace 5 Pro's stock recovery partition
 
 `recovery.img.zst` is the recovery partition of OnePlus's full package
-`PKR110_17.0.0.101(CN01)`, as the package writes it, compressed with
+`PKR110_17.0.0.102(CN01)`, as the package writes it, compressed with
 `zstd -19`. `recovery.img.sha256` is that partition's own SHA-256, which the
 build checks once it has unpacked it.
 
