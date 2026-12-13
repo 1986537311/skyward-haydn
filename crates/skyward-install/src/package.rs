@@ -348,10 +348,10 @@ post-build=OnePlus/PKR110/OP60EBL1:17/AP3A.240617.008/V.33b0c14-cf643a-d39add:us
 post-build-incremental=V.33b0c14-cf643a-d39add
 ";
         assert_eq!(update_with(base, PROPERTIES_TEXT).version(), Some("V.33b0c14-cf643a-d39add"), "with no name of its own, a package shows its incremental name");
-        let named = format!("{base}version_name=PKR110_17.0.0.101(CN01)\n");
-        assert_eq!(update_with(&named, PROPERTIES_TEXT).version(), Some("PKR110_17.0.0.101(CN01)"));
-        let shown = format!("{named}version_name_show=17.0.0.101\n");
-        assert_eq!(update_with(&shown, PROPERTIES_TEXT).version(), Some("17.0.0.101"), "the name meant to be shown comes first");
+        let named = format!("{base}version_name=PKR110_17.0.0.102(CN01)\n");
+        assert_eq!(update_with(&named, PROPERTIES_TEXT).version(), Some("PKR110_17.0.0.102(CN01)"));
+        let shown = format!("{named}version_name_show=17.0.0.102\n");
+        assert_eq!(update_with(&shown, PROPERTIES_TEXT).version(), Some("17.0.0.102"), "the name meant to be shown comes first");
     }
 
     #[test]

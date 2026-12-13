@@ -34,7 +34,7 @@ env:
   # The phone this repository builds for, and the build the stock recovery in
   # stock/hummer comes from, which the image is named after.
   DEVICE: hummer
-  STOCK: "PKR110_17.0.0.101(CN01)"
+  STOCK: "PKR110_17.0.0.102(CN01)"
 
 jobs:
   check:

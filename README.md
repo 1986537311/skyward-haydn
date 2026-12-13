@@ -32,7 +32,7 @@ Ace 5 Pro**, and it builds and publishes images for that phone alone.
 | SoC | Snapdragon 8 Elite |
 | Display | 6.78-inch, 1264 × 2780, 560 dpi |
 | Slots | A/B |
-| Stock build | `PKR110_17.0.0.101(CN01)` |
+| Stock build | `PKR110_17.0.0.102(CN01)` |
 
 The image is built on the recovery partition from that stock build. OnePlus
 does not publish a full package at an address the packer can read, so the
@@ -98,7 +98,7 @@ The full device configuration is in [`devices/hummer.toml`](devices/hummer.toml)
 ## Install
 
 Skyward needs an unlocked bootloader. The release is packed for
-`PKR110_17.0.0.101(CN01)`. Release zips are named
+`PKR110_17.0.0.102(CN01)`. Release zips are named
 `skyward-<version>-hummer-<stock>.zip`, where `<stock>` is the OnePlus build
 the image is packed on.
 
@@ -244,7 +244,7 @@ different set of placeholders. Draw the pages in a language with
 
 - This is an unofficial port, not affiliated with OnePlus or the upstream
   Skyward project.
-- The image is packed for `PKR110_17.0.0.101(CN01)`. A different stock build
+- The image is packed for `PKR110_17.0.0.102(CN01)`. A different stock build
   may need a new port, or at least a new stock recovery partition.
 - Flashing a recovery can brick the phone. Back up
   anything important first.
