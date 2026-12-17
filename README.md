@@ -148,9 +148,11 @@ over the recovery partitions puts Skyward back.
 Skyward can install a second system beside the ColorOS or custom ROM already
 in the phone's own partitions, and switch between them from **Dual boot** on
 the home page. The second system's root is a file in /data that the filesystem
-may neither move nor delete; both systems' boot images are kept in another
-such file. A switch writes only the boot and init_boot partitions of the slot
-that starts next and records each step in /metadata first, so a switch
+may neither move nor delete; the boot set not written into the boot partitions
+is kept in another such file. A switch rewrites the boot and init_boot
+partitions of the one slot the phone starts from, putting the boot set of the
+system to start there and keeping the other's in the file first, so the slot
+itself does not change; each step is recorded in /metadata first, so a switch
 interrupted by a power loss is finished on the next start. vendor_boot, dtbo,
 recovery, vbmeta, firmware and super stay as they are.
 
