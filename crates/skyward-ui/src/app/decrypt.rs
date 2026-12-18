@@ -579,8 +579,8 @@ mod tests {
             press(&mut app, Key::VolumeDown, 3000 + k * 100);
             let on = lit(&mut app, &f, &i);
             assert!(
-                matches!(on, Some(Stop::Hit(Action::Skip | Action::Remember) | Stop::Back)),
-                "the keys find only the ways off the page and the lock kept, and are on {on:?}"
+                matches!(on, Some(Stop::Hit(Action::Skip) | Stop::Back)),
+                "the keys find only the ways off the locked page, and are on {on:?}"
             );
         }
         app.tick(31_000);
@@ -731,34 +731,39 @@ mod tests {
     }
 
     #[test]
-    fn the_screen_lock_is_kept_only_when_the_switch_asks_for_it() {
+    fn the_unlock_page_has_no_remember_switch_and_keeps_only_a_lock_kept_from_the_settings() {
         let (f, i) = (fonts(), info());
+        // The remember switch is gone from the code, pattern and password
+        // pages alike.
+        for keys in [Keys::Digits, Keys::Letters, Keys::Pattern] {
+            let mut page = App::new(Screen::Decrypt, W, H, PPD);
+            page.data_waiting(Some((0, keys)));
+            assert!(
+                !page.frame(&f, &i).hits.iter().any(|h| h.action == Action::Remember),
+                "no remember switch on the unlock page: {keys:?}"
+            );
+        }
+        // Nothing typed is kept unless a lock is already kept.
         let mut app = App::new(Screen::Decrypt, W, H, PPD);
         app.data_waiting(Some((0, Keys::Digits)));
-        // Off to begin with, and what is typed is not kept.
-        assert!(!app.state.keep_lock, "the switch is not on unless asked for");
+        assert!(!app.state.keep_lock, "the page does not ask to keep the lock");
         assert_eq!(app.unlock("1234".into()), vec![Effect::Unlock { user: 0, code: "1234".into(), keep: false }]);
-        // Asked for, the code goes with the word to keep it.
-        tap(&mut app, &f, &i, Action::Remember);
-        assert!(app.state.keep_lock);
+        // A lock kept from the settings tells the next try to keep what it
+        // sends, with no switch on the page to say so.
+        let mut app = App::new(Screen::Decrypt, W, H, PPD);
+        app.data_waiting(Some((0, Keys::Digits)));
+        app.set_kept(true);
         assert_eq!(app.unlock("1234".into()), vec![Effect::Unlock { user: 0, code: "1234".into(), keep: true }]);
     }
 
     #[test]
-    fn turned_off_the_lock_kept_is_taken_away_and_a_wrong_one_is_forgotten() {
-        let (f, i) = (fonts(), info());
+    fn a_kept_lock_that_opens_nothing_is_forgotten() {
         let mut app = App::new(Screen::Decrypt, W, H, PPD);
         app.data_waiting(Some((0, Keys::Digits)));
         app.set_kept(true);
-        assert!((app.state.keep_lock, app.state.kept_lock) == (true, true), "a lock is kept, and the switch says so");
-        assert_eq!(tap(&mut app, &f, &i, Action::Remember), vec![Effect::ForgetSecret], "off takes the one kept away");
-        assert!(!app.state.keep_lock, "the switch is off at once");
-        app.set_kept(false);
-        assert!(!app.state.kept_lock, "and nothing is kept once it has been taken away");
+        assert!((app.state.keep_lock, app.state.kept_lock) == (true, true), "a lock is kept, and the next try would keep what it sends");
         // One that opened nothing is taken away too, and the page asks
         // again saying why.
-        app.set_kept(true);
-        app.data_waiting(Some((0, Keys::Digits)));
         app.state.data = Data::Locked { user: 0, keys: Keys::Digits, checking: true };
         app.lock_forgotten(1000);
         assert!((app.state.keep_lock, app.state.kept_lock) == (false, false));

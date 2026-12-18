@@ -177,12 +177,19 @@ mod tests {
     #[test]
     fn the_wlan_page_joins_a_network_with_its_password_and_leaves_it() {
         let (f, i) = (fonts(), info());
-        let mut app = App::new(Screen::Home, W, H, PPD);
         let entry = |app: &mut App| app.frame(&f, &i).hits.iter().any(|h| h.action == Action::Open(Screen::Wlan));
+        // The reference home has no WLAN row: the control centre and the
+        // options open the page.
+        let mut home = App::new(Screen::Home, W, H, PPD);
+        assert!(!entry(&mut home), "the reference home has no WLAN row");
+        home.state.wlan = Some(Wlan::default());
+        home.refresh();
+        assert!(!entry(&mut home), "even with the recovery bringing WLAN up, Home leaves it to the control centre and the options");
+        let mut app = App::new(Screen::Settings, W, H, PPD);
         assert!(!entry(&mut app), "a phone whose WLAN is not brought up has no WLAN");
         app.state.wlan = Some(Wlan::default());
         app.refresh();
-        assert!(entry(&mut app));
+        assert!(entry(&mut app), "the options hold the WLAN row");
         assert!(app.act(Action::Open(Screen::Wlan), 0).is_empty(), "a WLAN that is off is not scanned");
         assert_eq!(tap(&mut app, &f, &i, Action::Toggle(Switch::Wlan)), vec![Effect::Wlan(true)]);
         assert_eq!(app.state.wlan.as_ref().unwrap().power, Power::Starting, "the switch moves at once");
