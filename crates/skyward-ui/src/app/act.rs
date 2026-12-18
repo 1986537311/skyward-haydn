@@ -399,6 +399,11 @@ impl App {
                 let size = self.state.file.as_ref().expect("the file page shows an entry").size;
                 return self.install_opened(self.entry_path(), size, now);
             }
+            Action::ModuleEntry => {
+                let entry = self.state.file.as_ref().expect("the file page shows an entry").clone();
+                let path = self.state.files.inside(&entry.name);
+                self.module_chosen(Place::Storage, path, entry.name);
+            }
             Action::SaveText | Action::LeaveEditor { save: true } => {
                 self.leaving_saved = action != Action::SaveText;
                 let ed = self.state.editor.as_ref().expect("the editor page shows a file");

@@ -178,6 +178,10 @@ fn main() -> anyhow::Result<()> {
         5000,
     )?;
     render(&out, "hybrid.png", Screen::HybridImages, |app| app.state.data = Data::Open, 5000)?;
+    render(&out, "modules.png", Screen::Modules, |app| {
+        app.state.data = Data::Open;
+        app.set_modules(Ok(skyward_root::Store { installed: None, modules: vec![] }));
+    }, 5000)?;
     render(&out, "apps.png", Screen::Apps, |app| {
         app.state.data = Data::Open;
         app.state.apps = Some(Ok(sample_apps()));

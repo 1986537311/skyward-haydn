@@ -2697,62 +2697,65 @@ pub fn modules(cx: &Ctx) -> Frame {
         Some(Ok(store)) => store,
     };
     // Nothing serves modules, or nothing is served: what the page says of
-    // it, and why.
+    // it, and why. The ways a zip is installed from show under it either
+    // way, so a module can be the first one put in place.
     let nothing = match (&store.installed, store.modules.is_empty()) {
         (None, _) => Some((texts::root_modules::NO_ROOT, Some(texts::root_modules::NO_ROOT_NOTE))),
         (Some(_), true) => Some((texts::root_modules::NONE, None)),
         (Some(_), false) => None,
     };
+    let mut y = top;
     if let Some((said, why)) = nothing {
         let list = widgets::list(&mut c, t, f, top, &[Row::new(l.pick(said)).trail(Trail::None)]);
-        let y = match why {
+        y = match why {
             Some(why) => widgets::footnote(&mut c, t, f, list.bottom, l.pick(why)),
             None => list.bottom,
         };
-        return Frame::new(t, fit(c, t, y), out, title, top);
     }
-    let installed = store.installed.as_ref().expect("a store that serves modules has a solution");
-    let solution = match &installed.version {
-        Some(version) => format!("{} {version}", installed.solution.name()),
-        None => installed.solution.name().to_string(),
-    };
-    let y = widgets::section_first(&mut c, t, f, top, &solution);
-    // Each module is a card of its own: what it is, how the solution serves
-    // it, and the switch and button that change it, with no page behind it.
-    let subs: Vec<String> = store.modules.iter().map(module_sub).collect();
-    let tags: Vec<Vec<(&str, Rgba)>> = store
-        .modules
-        .iter()
-        .map(|m| match (m.removing, m.disabled) {
-            (true, _) => vec![(l.pick(texts::root_modules::TO_REMOVE), t.pal.danger)],
-            (false, true) => vec![(l.pick(texts::root_modules::LEFT_OUT), t.pal.value)],
-            (false, false) => Vec::new(),
-        })
-        .collect();
-    let actions: Vec<&str> =
-        store.modules.iter().map(|m| l.pick(if m.removing { texts::common::CANCEL } else { texts::root_modules::REMOVED })).collect();
-    let cards: Vec<widgets::ModuleCard> = store
-        .modules
-        .iter()
-        .enumerate()
-        .map(|(i, m)| widgets::ModuleCard {
-            name: &m.name,
-            sub: &subs[i],
-            description: m.description.as_deref(),
-            tags: &tags[i],
-            id: &m.id,
-            served: !m.disabled,
-            action: actions[i],
-            undo: m.removing,
-        })
-        .collect();
-    let cards = widgets::module_cards(&mut c, t, f, y, &cards);
-    out.extend(hits(&cards.switches, &(0..store.modules.len()).map(Action::ModuleServed).collect::<Vec<_>>()));
-    out.extend(hits(&cards.actions, &(0..store.modules.len()).map(Action::ModuleRemoved).collect::<Vec<_>>()));
+    if let (Some(installed), false) = (&store.installed, store.modules.is_empty()) {
+        let solution = match &installed.version {
+            Some(version) => format!("{} {version}", installed.solution.name()),
+            None => installed.solution.name().to_string(),
+        };
+        let cards_top = widgets::section_first(&mut c, t, f, y, &solution);
+        // Each module is a card of its own: what it is, how the solution serves
+        // it, and the switch and button that change it, with no page behind it.
+        let subs: Vec<String> = store.modules.iter().map(module_sub).collect();
+        let tags: Vec<Vec<(&str, Rgba)>> = store
+            .modules
+            .iter()
+            .map(|m| match (m.removing, m.disabled) {
+                (true, _) => vec![(l.pick(texts::root_modules::TO_REMOVE), t.pal.danger)],
+                (false, true) => vec![(l.pick(texts::root_modules::LEFT_OUT), t.pal.value)],
+                (false, false) => Vec::new(),
+            })
+            .collect();
+        let actions: Vec<&str> =
+            store.modules.iter().map(|m| l.pick(if m.removing { texts::common::CANCEL } else { texts::root_modules::REMOVED })).collect();
+        let cards: Vec<widgets::ModuleCard> = store
+            .modules
+            .iter()
+            .enumerate()
+            .map(|(i, m)| widgets::ModuleCard {
+                name: &m.name,
+                sub: &subs[i],
+                description: m.description.as_deref(),
+                tags: &tags[i],
+                id: &m.id,
+                served: !m.disabled,
+                action: actions[i],
+                undo: m.removing,
+            })
+            .collect();
+        let cards = widgets::module_cards(&mut c, t, f, cards_top, &cards);
+        out.extend(hits(&cards.switches, &(0..store.modules.len()).map(Action::ModuleServed).collect::<Vec<_>>()));
+        out.extend(hits(&cards.actions, &(0..store.modules.len()).map(Action::ModuleRemoved).collect::<Vec<_>>()));
+        y = cards.bottom;
+    }
     // A zip is picked from a place as it is on the install page: the same
     // section, the same titles, icons and notes, with the module installer
     // behind them. The places run outside in, as they do there.
-    let y = widgets::section(&mut c, t, f, cards.bottom + t.m.card_gap, l.pick(texts::install::WAYS));
+    let y = widgets::section(&mut c, t, f, y + t.m.card_gap, l.pick(texts::install::WAYS));
     // The places run as on the install page: internal storage, the shared
     // card, then a drive. The notes name the module a zip becomes, as the
     // install page names the package it installs.
@@ -3839,11 +3842,15 @@ pub fn file_info(cx: &Ctx) -> Frame {
     let mut rows = Vec::new();
     let mut acts = Vec::new();
     // Images are flashed; packages and zips that install themselves are
-    // installed.
+    // installed, and a zip can be installed as a module instead.
     if installs(e) {
         let image = Path::new(&e.name).extension().is_some_and(|ext| ext.eq_ignore_ascii_case("img"));
         rows.push(Row::new(l.pick(if image { texts::files::FLASH } else { texts::page::INSTALL })));
         acts.push(Action::InstallEntry);
+        if !image {
+            rows.push(Row::new(l.pick(texts::root_modules::INSTALL)));
+            acts.push(Action::ModuleEntry);
+        }
     }
     if e.kind == FileKind::File {
         rows.push(Row::new(l.pick(texts::files::EDIT)));

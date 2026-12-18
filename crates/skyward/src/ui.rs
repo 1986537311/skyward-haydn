@@ -3261,7 +3261,9 @@ impl Pages<'_> {
             // shared storage, which is only there once its files are open.
             Effect::InstallModule { place, path, script } => {
                 ensure!(self.module_installer.is_none(), "a module is being installed already");
-                let zip = in_place(place, &path);
+                // An absolute path came from the file page: the zip is
+                // right there, not inside the place the page names.
+                let zip = if path.starts_with('/') { PathBuf::from(&path) } else { in_place(place, &path) };
                 self.module_installer = Some(modules::Worker::start(modules::Task::Install { path: zip, script })?);
             }
             Effect::StopModuleInstall => self.module_installer.as_ref().context("no module is being installed")?.stop(),

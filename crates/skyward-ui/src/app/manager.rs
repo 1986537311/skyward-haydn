@@ -772,6 +772,14 @@ mod tests {
             let has = app.frame(&f, &i).hits.iter().any(|h| h.action == Action::InstallEntry);
             assert_eq!(has, offered, "{:?}", app.state.file);
         }
+        // A zip is installed as a module from its page too: the page the
+        // module is installed from opens with the file's own path.
+        let mut app = in_sdcard(&f, &i);
+        hold_entry(&mut app, &f, &i, 1);
+        assert!(app.frame(&f, &i).hits.iter().any(|h| h.action == Action::ModuleEntry), "a zip offers installation as a module");
+        assert!(tap(&mut app, &f, &i, Action::ModuleEntry).is_empty());
+        assert_eq!(app.screen(), Screen::ModuleInstall);
+        assert_eq!(app.state.module_job.as_ref().map(|j| j.path.as_str()), Some("/sdcard/a.zip"));
     }
 
     #[test]

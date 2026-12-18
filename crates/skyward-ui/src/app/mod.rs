@@ -328,6 +328,8 @@ pub enum Action {
     /// Choose a zip in `place`, internal storage or the virtual SD card, to
     /// install as a module.
     ModuleFile(Place),
+    /// Install the file the file page shows as a module, wherever it is.
+    ModuleEntry,
     /// Run the module's own script once the zip has been unpacked, or not.
     ModuleScript,
     /// Stop installing the module from the zip.

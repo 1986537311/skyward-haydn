@@ -231,6 +231,21 @@ mod tests {
     }
 
     #[test]
+    fn a_zip_can_be_installed_while_none_is_served_yet() {
+        let (f, i) = (fonts(), info());
+        let installed = store().installed;
+        for installed in [None, installed] {
+            let mut app = page(&f, &i);
+            app.set_modules(Ok(Store { installed, modules: vec![] }));
+            let places: Vec<Place> = app.frame(&f, &i).hits.iter().filter_map(|h| match h.action {
+                Action::ModuleFile(place) => Some(place),
+                _ => None,
+            }).collect();
+            assert_eq!(places, [Place::Storage, Place::UsbDrive], "the ways show with nothing served yet");
+        }
+    }
+
+    #[test]
     fn the_places_a_zip_is_chosen_from_are_in_the_order_of_the_install_page() {
         let (f, i) = (fonts(), info());
         let mut app = page(&f, &i);
