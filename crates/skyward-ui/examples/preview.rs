@@ -99,6 +99,30 @@ fn splash_check() {
     println!("splash done locked: data={:?}, screen={:?}", locked.state.data, locked.screen());
 }
 
+/// The home page as the unlock flow leaves it: through the launch screen,
+/// the unlock page and the data partition opening, rather than built at
+/// home from the start.
+fn home_after_unlock(out: &PathBuf) -> anyhow::Result<()> {
+    let fonts = fonts()?;
+    let info = info();
+    let mut app = App::new(Screen::Splash, W, H, PPD);
+    app.state.lang = Lang::Hans;
+    let _ = app.arrive();
+    app.data_waiting(Some((0, Keys::Digits)));
+    let _ = app.tick(1000);
+    let _ = app.tick(3300);
+    app.data_waiting(None);
+    let _ = app.tick(4000);
+    println!("after unlock: data={:?}, screen={:?}", app.state.data, app.screen());
+    let mut canvas = Canvas::new(W, H);
+    app.compose(&mut canvas, &fonts, &info, "18:20", 4000);
+    let path = out.join("home-after-unlock.png");
+    let mut file = File::create(&path)?;
+    canvas.write_png(&mut file)?;
+    println!("{}", path.display());
+    Ok(())
+}
+
 fn main() -> anyhow::Result<()> {
     let out = std::env::args().nth(1).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/root/preview"));
     if std::env::args().any(|a| a == "--check") {
@@ -108,6 +132,7 @@ fn main() -> anyhow::Result<()> {
     std::fs::create_dir_all(&out)?;
     render(&out, "splash.png", Screen::Splash, |_| {}, 1200)?;
     render(&out, "home.png", Screen::Home, |app| app.state.data = Data::Open, 5000)?;
+    home_after_unlock(&out)?;
     render(
         &out,
         "decrypt-pin.png",
