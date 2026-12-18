@@ -1013,53 +1013,54 @@ mod tests {
         assert!(shows(&mut app, 2700), "an edit brings it back whole at once");
         assert!(!shows(&mut app, 3200));
         tap(&mut app, &f, &i, Action::CloseSearch);
-        assert_eq!(app.screen(), Screen::Home, "the round button leaves the search");
+        assert_eq!(app.screen(), Screen::Advanced, "the round button leaves the search for the advanced tools");
         assert!(!shows(&mut app, 3300), "no cursor off the page");
-        assert!(app.deadline(3300).is_none_or(|d| d > 10_000), "nor a wake for it, only for the screen going off");
+        // Let the slide back to the advanced tools come to rest; then only the
+        // screen going off waits.
+        for ms in (3300..5000).step_by(8) {
+            app.tick(ms);
+        }
+        app.compose(&mut screen, &f, &i, "12:00", 5000);
+        assert!(app.turn.is_none(), "the slide back has settled");
+        assert!(app.deadline(5000).is_none_or(|d| d > 10_000), "nor a wake for it, only for the screen going off");
     }
 
     #[test]
-    fn the_search_bar_moves_up_into_the_search_page_and_back_down() {
+    fn the_reference_home_has_no_search_bar_and_all_its_rows_fit_the_phone() {
         let (f, i) = (fonts(), info());
-        let t = Theme::light(W, H, PPD);
-        let m = t.m;
-        let mut app = App::new(Screen::Home, W, H, PPD);
-        let mut screen = Canvas::new(W, H);
-        // The bar's top along a column through it, clear of the title and
-        // the placeholder: the first row in the field's grey.
-        let x = m.dp(300.0) as u32;
-        let top = |screen: &Canvas| {
-            (m.dp(40.0) as u32..H).find(|&y| screen.data[((y * W + x) * 4) as usize] == t.pal.search.r).map(|y| y as f32)
-        };
-        let grey = |screen: &Canvas, y: f32| screen.data[((y as u32 * W + W / 2) * 4) as usize];
-        let (home, field) = (m.content_top, widgets::search_layout(&t).0.y);
-        // The device card under the home page's bar.
-        let card = m.content_top + m.search_h + m.after_search + m.dp(20.0);
-        app.compose(&mut screen, &f, &i, "12:00", 0);
-        assert_eq!(grey(&screen, card), t.pal.card.r);
-
-        tap_at(&mut app, &f, &i, Action::Open(Screen::Search), 1000);
-        assert_eq!(app.screen(), Screen::Search);
-        assert_eq!(app.deadline(1000), Some(0), "it moves frame by frame");
-        app.compose(&mut screen, &f, &i, "12:00", 1067);
-        let along = crate::motion::settle(67, MORPH_PERIOD);
-        let expected = home + (field - home) * along;
-        let at = top(&screen).expect("the bar is on screen");
-        assert!((at - expected).abs() <= 2.0, "up {along} of the way after 67 ms: at {at}, not {expected}");
-        assert_eq!(grey(&screen, card), t.pal.bg.r, "the home page's cards go at once");
-        app.compose(&mut screen, &f, &i, "12:00", 2500);
-        assert!(app.morph.is_none(), "settled, the search page shows as itself");
-        assert_eq!(top(&screen), Some(field.ceil()));
-
-        tap_at(&mut app, &f, &i, Action::CloseSearch, 3000);
-        assert_eq!(app.screen(), Screen::Home);
-        app.compose(&mut screen, &f, &i, "12:00", 3067);
-        let expected = field + (home - field) * along;
-        let at = top(&screen).expect("the bar is on screen");
-        assert!((at - expected).abs() <= 2.0, "down {along} of the way after 67 ms: at {at}, not {expected}");
-        assert_eq!(grey(&screen, card + (at - home)), t.pal.card.r, "the cards come down under the bar");
-        app.compose(&mut screen, &f, &i, "12:00", 4500);
-        assert!(app.morph.is_none());
-        assert_eq!(top(&screen), Some(home.ceil()));
+        // A haydn panel: 1080 × 2400 at 3.0.
+        let (w, h, ppd) = (1080, 2400, 3.0);
+        let mut app = App::new(Screen::Home, w, h, ppd);
+        let t = app.theme();
+        let fr = app.frame(&f, &i);
+        assert!(fr.fold.is_none(), "the reference home has no folding search bar");
+        assert!(!fr.hits.iter().any(|hit| hit.action == Action::Open(Screen::Search)), "nor a search row");
+        let order: Vec<Action> = fr.hits.iter().map(|hit| hit.action).collect();
+        let want: Vec<Action> = [
+            Screen::About,
+            Screen::Decrypt,
+            Screen::Files,
+            Screen::Modules,
+            Screen::Apps,
+            Screen::Install,
+            Screen::Backup,
+            Screen::Restore,
+            Screen::HybridImages,
+            Screen::Advanced,
+            Screen::Settings,
+            Screen::Reboot,
+            Screen::Wipe,
+        ]
+        .map(Action::Open)
+        .into();
+        assert_eq!(order, want, "the device card first, then the reference home's two groups");
+        let card = fr.hits[0].rect;
+        assert_eq!(card.y, t.m.content_top, "the device card starts where the search bar stood");
+        let last = fr.hits.last().expect("the last row");
+        assert!(last.rect.y + last.rect.h <= h as f32, "all of the rows fit the 1080 × 2400 screen: {}", last.rect.y + last.rect.h);
+        // The search is the first row of the advanced tools.
+        let mut advanced = App::new(Screen::Advanced, w, h, ppd);
+        let fr = advanced.frame(&f, &i);
+        assert_eq!(fr.hits.first().map(|hit| hit.action), Some(Action::Open(Screen::Search)), "search leads the advanced tools");
     }
 }

@@ -532,8 +532,8 @@ mod tests {
         let mut c = Canvas::new(W, H);
         app.compose(&mut c, &f, &i, "12:00", 0);
         let home = shot(&c);
-        tap_at(&mut app, &f, &i, Action::Open(Screen::Mount), 1000);
-        assert_eq!(app.screen(), Screen::Mount);
+        tap_at(&mut app, &f, &i, Action::Open(Screen::Settings), 1000);
+        assert_eq!(app.screen(), Screen::Settings);
         assert_eq!(app.deadline(1000), Some(0), "it slides frame by frame");
         // The slide sets off with its first frame, the page opened still
         // past the right edge.
@@ -544,10 +544,10 @@ mod tests {
         app.compose(&mut c, &f, &i, "12:00", 3000);
         assert!(app.turn.is_none(), "come to rest, the page left is let go");
         assert_ne!(app.deadline(3000), Some(0));
-        let mount = shot(&c);
+        let settings = shot(&c);
         for y in [H / 3, H / 2, H - 200] {
-            check_slide(&first, &mount, &home, y, (W, 0, 256));
-            check_slide(&mid, &mount, &home, y, slid(false, 50));
+            check_slide(&first, &settings, &home, y, (W, 0, 256));
+            check_slide(&mid, &settings, &home, y, slid(false, 50));
         }
         let (front, _, _) = slid(false, 50);
         assert!((front as f32 / W as f32 - 0.728).abs() < 0.01, "about three quarters of the way in after 50 ms: {front}");
@@ -562,8 +562,8 @@ mod tests {
         assert!(app.turn.is_none());
         let home = shot(&c);
         for y in [H / 3, H / 2, H - 200] {
-            check_slide(&first, &mount, &home, y, (0, W / 4, ((1.0 - BEHIND_DIM) * 256.0).round() as u32));
-            check_slide(&mid, &mount, &home, y, slid(true, 60));
+            check_slide(&first, &settings, &home, y, (0, W / 4, ((1.0 - BEHIND_DIM) * 256.0).round() as u32));
+            check_slide(&mid, &settings, &home, y, slid(true, 60));
         }
     }
 
@@ -575,18 +575,18 @@ mod tests {
         let mut c = Canvas::new(W, H);
         app.compose(&mut c, &f, &i, "12:00", 0);
         let home = shot(&c);
-        tap_at(&mut app, &f, &i, Action::Open(Screen::Mount), 1000);
+        tap_at(&mut app, &f, &i, Action::Open(Screen::Settings), 1000);
         app.compose(&mut c, &f, &i, "12:00", 1000);
         app.compose(&mut c, &f, &i, "12:00", 1050);
         let mid = shot(&c);
         app.compose(&mut c, &f, &i, "12:00", 3000);
-        let mount = shot(&c);
+        let settings = shot(&c);
         let (front, behind, keep) = slid(false, 50);
         let at = |c: &Canvas, x: u32, y: u32| c.data[((y * W + x) * 4) as usize] as u32;
         let y = H - 3;
         assert_eq!(at(&mid, front + 5, y), (at(&home, front + 5 + behind, y) * keep) >> 8, "the corner's tip shows the page behind");
-        assert_eq!(at(&mid, front + 140, y), at(&mount, 140, y), "past the corner's curve the page in front is whole");
-        assert_eq!(at(&mid, front + 5, H / 2), at(&mount, 5, H / 2), "between the corners its edge is straight");
+        assert_eq!(at(&mid, front + 140, y), at(&settings, 140, y), "past the corner's curve the page in front is whole");
+        assert_eq!(at(&mid, front + 5, H / 2), at(&settings, 5, H / 2), "between the corners its edge is straight");
     }
 
     #[test]
@@ -595,7 +595,7 @@ mod tests {
         let mut app = App::new(Screen::Home, W, H, PPD);
         let mut c = Canvas::new(W, H);
         app.compose(&mut c, &f, &i, "12:00", 0);
-        tap_at(&mut app, &f, &i, Action::Open(Screen::Mount), 1000);
+        tap_at(&mut app, &f, &i, Action::Open(Screen::Settings), 1000);
         app.compose(&mut c, &f, &i, "12:00", 1000);
         app.touch(Touch::Down(0, W as f32 / 2.0, H as f32 / 2.0), &f, 1030);
         assert!(app.turn.is_none(), "a finger brings it to rest");
@@ -610,27 +610,90 @@ mod tests {
     }
 
     #[test]
+    fn the_launch_screen_opens_the_partition_and_then_shows_the_home_page() {
+        let mut app = App::new(Screen::Splash, W, H, PPD);
+        assert_eq!(app.arrive(), vec![Effect::OpenData], "the launch screen opens the data partition as it comes up");
+        assert_eq!((app.screen(), app.state.data.clone()), (Screen::Splash, Data::Opening));
+        let fr = app.frame(&fonts(), &info());
+        assert!(fr.hits.is_empty(), "the launch screen has no control for the keys or the touch");
+        assert_eq!(app.tick(0), Vec::new());
+        app.data_waiting(None);
+        assert!(app.tick(SPLASH_MS - 1).is_empty());
+        assert_eq!(app.screen(), Screen::Splash, "it shows for 2.2 s");
+        let fx = app.tick(SPLASH_MS);
+        assert_eq!((app.screen(), app.stack.len()), (Screen::Home, 1), "then the open data partition is behind the home page");
+        assert_eq!(fx, vec![Effect::ReadModules], "the home page reads the modules it can now reach");
+    }
+
+    #[test]
+    fn the_launch_screen_comes_up_on_the_unlock_page_when_the_data_is_not_open() {
+        for locked in [false, true] {
+            let mut app = App::new(Screen::Splash, W, H, PPD);
+            assert_eq!(app.arrive(), vec![Effect::OpenData]);
+            if locked {
+                app.data_waiting(Some((0, Keys::Digits)));
+            }
+            app.tick(0);
+            let fx = app.tick(SPLASH_MS);
+            assert_eq!((app.screen(), app.stack.len()), (Screen::Decrypt, 2), "locked: {locked}");
+            assert!(fx.is_empty(), "the launch screen leaves the unlock page to ask for what it needs");
+            app.data_waiting(None);
+            assert_eq!((app.screen(), app.stack.len()), (Screen::Home, 1), "once the files open, the home page is there");
+        }
+    }
+
+    #[test]
+    fn a_kept_lock_opens_the_partition_behind_the_launch_screen_s_home_page() {
+        let mut app = App::new(Screen::Splash, W, H, PPD);
+        app.set_kept(true);
+        app.arrive();
+        app.tick(0);
+        let fx = app.tick(SPLASH_MS);
+        assert_eq!((app.screen(), app.stack.len()), (Screen::Home, 1), "a kept lock opens the partition behind the home page");
+        assert_eq!(app.state.data, Data::Opening, "the launch screen's open still goes on");
+        assert!(fx.is_empty(), "the home page reads nothing while the partition is opening");
+    }
+
+    #[test]
     fn every_unfinished_entry_now_opens_its_page() {
         let (f, i) = (fonts(), DeviceInfo { slot: Some(Slot::B), ..info() });
-        let routes: [(Screen, Screen); 13] = [
-            (Screen::Home, Screen::Search),
+        let routes: [(Screen, Screen); 28] = [
+            (Screen::Home, Screen::About),
+            (Screen::Home, Screen::Decrypt),
+            (Screen::Home, Screen::Files),
+            (Screen::Home, Screen::Modules),
+            (Screen::Home, Screen::Apps),
+            (Screen::Home, Screen::Install),
             (Screen::Home, Screen::Backup),
             (Screen::Home, Screen::Restore),
+            (Screen::Home, Screen::HybridImages),
             (Screen::Home, Screen::Advanced),
+            (Screen::Home, Screen::Settings),
+            (Screen::Home, Screen::Reboot),
+            (Screen::Home, Screen::Wipe),
+            (Screen::Advanced, Screen::Search),
             (Screen::Advanced, Screen::Files),
             (Screen::Advanced, Screen::Terminal),
+            (Screen::Advanced, Screen::Relabel),
+            (Screen::Advanced, Screen::Filesystems),
+            (Screen::Advanced, Screen::Mount),
             (Screen::Advanced, Screen::Logs),
+            (Screen::Advanced, Screen::Update),
             (Screen::Settings, Screen::Language),
             (Screen::Settings, Screen::TimeZone),
             (Screen::Settings, Screen::Terminal),
+            (Screen::Settings, Screen::About),
             (Screen::About, Screen::Logs),
             (Screen::Specs, Screen::License),
             (Screen::Specs, Screen::FontLicense),
         ];
         for (from, to) in routes {
             let mut app = App::new(from, W, H, PPD);
+            // Modules and apps read the data partition; open it as a recovery
+            // that got past the unlock page has.
+            app.data_waiting(None);
             tap(&mut app, &f, &i, Action::Open(to));
-            assert_eq!(app.screen(), to, "from {from:?}");
+            assert_eq!(app.screen(), to, "from {from:?} to {to:?}");
         }
         let mut app = App::new(Screen::Reboot, W, H, PPD);
         tap(&mut app, &f, &i, Action::Open(Screen::Slot));

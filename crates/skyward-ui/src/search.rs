@@ -142,9 +142,9 @@ mod tests {
 
     #[test]
     fn pinyin_initials_and_english_all_find_a_feature() {
-        assert_eq!(titles("bf"), ["备份"]);
-        assert_eq!(titles("beifen"), ["备份"]);
-        assert_eq!(titles("Backup"), ["备份"]);
+        assert_eq!(titles("bf"), ["创建备份"]);
+        assert_eq!(titles("beifen"), ["创建备份"]);
+        assert_eq!(titles("Backup"), ["创建备份"]);
         assert_eq!(titles("xpsj"), ["息屏时间"]);
     }
 
@@ -189,7 +189,7 @@ mod tests {
         assert_eq!(titles("skyward"), ["Skyward 更新"]);
         assert_eq!(titles("gengxin"), ["系统更新", "Skyward 更新"]);
         assert_eq!(titles("hfccsz"), ["恢复出厂设置"]);
-        assert_eq!(titles("设置"), ["设置", "恢复出厂设置"], "the settings come before a title that holds their name");
+        assert_eq!(titles("设置"), ["选项设置", "恢复出厂设置"], "the settings come before a title that holds their name");
         assert!(find_on("skyward", Lang::Hans, |s| s != Screen::SkywardUpdate).is_empty());
     }
 
@@ -200,7 +200,7 @@ mod tests {
         assert_eq!(english("about"), ["About phone"]);
         assert_eq!(english("wi-fi"), ["Wi-Fi"]);
         let traditional = find("設定", Lang::Hant);
-        assert_eq!(traditional.first().map(|e| Lang::Hant.pick(e.title)), Some("設定"));
+        assert_eq!(traditional.first().map(|e| Lang::Hant.pick(e.title)), Some("選項設定"));
         assert!(find("设置", Lang::Hant).is_empty(), "the simplified title belongs to the other script");
     }
 

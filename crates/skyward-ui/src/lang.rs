@@ -221,7 +221,7 @@ mod tests {
     #[test]
     fn a_text_is_picked_and_made_in_the_language() {
         use crate::texts;
-        assert_eq!(Lang::Hant.pick(texts::page::SETTINGS), "設定");
+        assert_eq!(Lang::Hant.pick(texts::page::SETTINGS), "選項設定");
         assert_eq!(texts::mount::failed(Lang::En, "vendor", "busy"), "Couldn't mount vendor: busy");
         assert_eq!(texts::mount::failed(Lang::Hans, "vendor", "busy"), "挂载 vendor 失败：busy");
         assert_eq!(same("EDL"), [Lang::En; Lang::COUNT].map(|_| "EDL"));

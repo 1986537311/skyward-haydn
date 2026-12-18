@@ -122,10 +122,14 @@ pub(super) fn tap_button(app: &mut App, f: &Fonts, i: &DeviceInfo, now: u64) -> 
     fx
 }
 
-/// `screen` opened from the home page, so there is a page to go back
-/// to.
+/// `screen` opened from the page it now lives under, so there is a page to
+/// go back to. The reference home keeps Search and Mount in the advanced
+/// tools; every other page still opens from the home page.
 pub(super) fn opened(screen: Screen, f: &Fonts, i: &DeviceInfo) -> App {
     let mut app = App::new(Screen::Home, W, H, PPD);
+    if matches!(screen, Screen::Search | Screen::Mount) {
+        tap(&mut app, f, i, Action::Open(Screen::Advanced));
+    }
     tap(&mut app, f, i, Action::Open(screen));
     app
 }
@@ -205,9 +209,10 @@ pub(super) fn scroll_to(app: &mut App, f: &Fonts, to: f32, now: u64) {
     assert!((app.top().1 - to).abs() < 0.01, "{} {to}", app.top().1);
 }
 
-/// A screen the home page's rows fit on with a little room to spare, and a
-/// notice under them pushes the last row below.
-pub(super) const SNUG: u32 = 3340;
+/// A screen the compact reference home's rows fit on with a little room to
+/// spare (the last row ends at 2618 px), and a notice in the device card
+/// pushes the last row below (to 2862 px).
+pub(super) const SNUG: u32 = 2700;
 
 /// The installing page, opened from the install page, with the
 /// installer started and waiting for the computer.

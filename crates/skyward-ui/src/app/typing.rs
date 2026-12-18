@@ -657,7 +657,7 @@ mod tests {
         assert_eq!(app.state.layer, Layer::Letters);
         app.touch(Touch::Move(0, 320.0, y), &f, 16);
         app.touch(Touch::Up(0), &f, 24);
-        assert_eq!(app.screen(), Screen::Home);
+        assert_eq!(app.screen(), Screen::Advanced, "the swipe leaves the search for the advanced tools");
 
         // A key that has begun to repeat is past giving way to the swipe.
         let mut app = terminal(&f, &i);

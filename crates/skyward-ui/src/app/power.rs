@@ -216,13 +216,13 @@ mod tests {
         assert!(!app.keys, "volume down waits for the power key first");
         assert!(app.tick(CHORD_MS).is_empty());
         assert!(app.keys, "then lights a control on its own");
-        assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Search))));
+        assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::About))), "the device card is the first control");
         assert!(app.key(Key::Power, CHORD_MS + 10).is_empty(), "the power key came too late");
         assert!(app.key_up(Key::VolumeDown, CHORD_MS + 20).is_empty());
         assert!(app.tick(CHORD_MS * 2 + 10).is_empty());
         assert_eq!(app.screen(), Screen::Home, "the power key waits on the control lit until it comes up");
         app.key_up(Key::Power, CHORD_MS * 3);
-        assert_eq!(app.screen(), Screen::Search, "and then works it");
+        assert_eq!(app.screen(), Screen::About, "and then works it");
     }
 
     #[test]

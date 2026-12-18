@@ -751,12 +751,14 @@ mod tests {
     }
 
     #[test]
-    fn search_in_sidebar_opens_in_detail_and_close_restores_previous_section() {
+    fn search_in_detail_opens_from_the_advanced_tools_and_close_restores_them() {
         let (f, i) = (fonts(), info());
         let mut app = App::new(Screen::Home, TW, TH, TPPD);
         let mut out = Canvas::new(TW, TH);
         app.compose(&mut out, &f, &i, "12:00", 0);
-        let wipe = app
+        // The reference sidebar has no search row; the advanced tools hold
+        // the search in the detail pane.
+        let advanced = app
             .split
             .as_ref()
             .unwrap()
@@ -765,38 +767,29 @@ mod tests {
             .unwrap()
             .hits
             .iter()
-            .find(|h| h.action == Action::Open(Screen::Wipe))
+            .find(|h| h.action == Action::Open(Screen::Advanced))
             .unwrap()
             .rect
             .centre();
-        app.touch(Touch::Down(0, wipe.0, wipe.1), &f, 50);
+        app.touch(Touch::Down(0, advanced.0, advanced.1), &f, 50);
         app.touch(Touch::Up(0), &f, 70);
-        assert_eq!(app.screen(), Screen::Wipe);
+        assert_eq!(app.screen(), Screen::Advanced);
+        assert_eq!(app.sidebar_active(), Some(Screen::Advanced));
         app.compose(&mut out, &f, &i, "12:00", 80);
 
-        let search = app
-            .split
-            .as_ref()
-            .unwrap()
-            .frame
-            .as_ref()
-            .unwrap()
-            .hits
-            .iter()
-            .find(|h| h.action == Action::Open(Screen::Search))
-            .unwrap()
-            .rect
-            .centre();
-        app.touch(Touch::Down(0, search.0, search.1), &f, 100);
+        let sw = crate::theme::sidebar_width(TW, TPPD) as f32;
+        let search = app.frame(&f, &i).hits.iter().find(|h| h.action == Action::Open(Screen::Search)).unwrap().rect.centre();
+        app.touch(Touch::Down(0, sw + search.0, search.1), &f, 100);
         app.touch(Touch::Up(0), &f, 120);
         assert_eq!(app.screen(), Screen::Search);
-
-        let sw = crate::theme::sidebar_width(TW, TPPD) as f32;
+        assert_eq!(app.sidebar_active(), Some(Screen::Advanced), "the sidebar keeps marking where the search came from");
         app.compose(&mut out, &f, &i, "12:00", 200);
+
         let close = app.frame(&f, &i).hits.iter().find(|h| h.action == Action::CloseSearch).unwrap().rect.centre();
         app.touch(Touch::Down(0, sw + close.0, close.1), &f, 300);
         app.touch(Touch::Up(0), &f, 320);
-        assert_eq!(app.screen(), Screen::Wipe);
+        assert_eq!(app.screen(), Screen::Advanced, "closing the search returns to the advanced tools");
+        assert_eq!(app.sidebar_active(), Some(Screen::Advanced));
     }
 
     #[test]
@@ -954,8 +947,10 @@ mod tests {
         app.compose(&mut out, &f, &i, "12:00", 120);
         assert!(app.split.as_ref().unwrap().row_press.is_none());
 
-        // Switching to Search and closing it restores Settings without a page slide.
-        let search = app
+        // Switching to the advanced tools cuts to their page; the search then
+        // opens over them in the detail pane and closing it slides back to
+        // them, and a sidebar switch from there cuts cleanly again.
+        let advanced = app
             .split
             .as_ref()
             .unwrap()
@@ -964,21 +959,49 @@ mod tests {
             .unwrap()
             .hits
             .iter()
-            .find(|h| h.action == Action::Open(Screen::Search))
+            .find(|h| h.action == Action::Open(Screen::Advanced))
             .unwrap()
             .rect
             .centre();
-        app.touch(Touch::Down(0, search.0, search.1), &f, 2100);
+        app.touch(Touch::Down(0, advanced.0, advanced.1), &f, 2100);
         app.touch(Touch::Up(0), &f, 2120);
+        assert_eq!(app.screen(), Screen::Advanced);
+        assert!(app.turn.is_none());
+        app.compose(&mut out, &f, &i, "12:00", 2200);
+
+        let search = app.frame(&f, &i).hits.iter().find(|h| h.action == Action::Open(Screen::Search)).unwrap().rect.centre();
+        app.touch(Touch::Down(0, sw as f32 + search.0, search.1), &f, 2300);
+        app.touch(Touch::Up(0), &f, 2320);
         assert_eq!(app.screen(), Screen::Search);
         app.compose(&mut out, &f, &i, "12:00", 4000);
 
         let close = app.frame(&f, &i).hits.iter().find(|h| h.action == Action::CloseSearch).unwrap().rect.centre();
         app.touch(Touch::Down(0, sw as f32 + close.0, close.1), &f, 4100);
         app.touch(Touch::Up(0), &f, 4120);
-        assert_eq!(app.screen(), Screen::Settings);
-        assert!(app.turn.is_none());
+        assert_eq!(app.screen(), Screen::Advanced, "closing the search restores the advanced tools");
+        // Closing the search is an ordinary slide back; once it has come to
+        // rest, switching the sidebar on to another page cuts cleanly again.
         app.compose(&mut out, &f, &i, "12:00", 4120);
+        app.compose(&mut out, &f, &i, "12:00", 6000);
+        assert!(app.turn.is_none(), "the slide back settles on the advanced tools");
+        let settings = app
+            .split
+            .as_ref()
+            .unwrap()
+            .frame
+            .as_ref()
+            .unwrap()
+            .hits
+            .iter()
+            .find(|h| h.action == Action::Open(Screen::Settings))
+            .unwrap()
+            .rect
+            .centre();
+        app.touch(Touch::Down(0, settings.0, settings.1), &f, 6100);
+        app.touch(Touch::Up(0), &f, 6120);
+        assert_eq!(app.screen(), Screen::Settings);
+        assert!(app.turn.is_none(), "a sidebar switch cuts without a page slide");
+        app.compose(&mut out, &f, &i, "12:00", 6120);
     }
 
     #[test]
@@ -989,30 +1012,28 @@ mod tests {
         app.compose(&mut out, &f, &i, "12:00", 0);
         assert!(!app.keys);
 
-        // First volume press lights Search in Sidebar without lighting Detail.
+        // First volume press lights the device card in Sidebar without lighting Detail.
         press(&mut app, Key::VolumeDown, 100);
         assert!(app.keys);
         assert_eq!(app.focus_pane(), Pane::Sidebar);
-        assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Search))));
+        assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::About))), "the device card is the sidebar's first row");
         assert!(app.light_on(Pane::Sidebar, 0.0).is_some());
         assert!(app.light(0.0).is_none(), "detail pane stays unlit while focus is on sidebar");
         app.compose(&mut out, &f, &i, "12:00", 120);
 
-        // Step down Sidebar to its last item (Reboot); verify off-screen scroll behavior as well.
+        // Step down Sidebar to its last item (Wipe).
         for ms in 1..=30u64 {
             press(&mut app, Key::VolumeDown, 120 + ms * 10);
-            if app.focus_pane() == Pane::Sidebar && app.lit().map(|s| s.stop) == Some(Stop::Hit(Action::Open(Screen::Reboot))) {
+            if app.focus_pane() == Pane::Sidebar && app.lit().map(|s| s.stop) == Some(Stop::Hit(Action::Open(Screen::Wipe))) {
                 break;
             }
         }
-        assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Reboot))));
+        assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Wipe))), "the compact sidebar fits all its rows");
         app.tick(3000);
         let tb_scroll = app.split.as_ref().unwrap().scroll;
 
         // Stepping past the bottom of Sidebar crosses into Detail, and VolumeUp
-        // crosses back. The home page is a row taller than the sidebar's
-        // screen, so a press or two scrolls the rest of it before the light
-        // crosses.
+        // crosses back.
         for _ in 0..6 {
             press(&mut app, Key::VolumeDown, 3100);
             if app.focus_pane() == Pane::Detail {
@@ -1027,7 +1048,7 @@ mod tests {
 
         press(&mut app, Key::VolumeUp, 3200);
         assert_eq!(app.focus_pane(), Pane::Sidebar);
-        assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Reboot))));
+        assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Wipe))));
 
         // Navigate back up to Settings in Sidebar and activate it with Power.
         for ms in 1..=20u64 {
@@ -1079,22 +1100,31 @@ mod tests {
         assert_eq!(app.focus_pane(), Pane::Sidebar);
         assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Settings))));
 
-        // Opening Search from Sidebar with Power and closing via Key::Back returns focus to Sidebar.
+        // The search lives under the advanced tools: stepping up to Advanced
+        // and pressing Power opens its page, whose first control is Search.
         for ms in 1..=20u64 {
             press(&mut app, Key::VolumeUp, 8300 + ms * 10);
-            if lit(&mut app, &f, &i) == Some(Stop::Hit(Action::Open(Screen::Search))) {
+            if lit(&mut app, &f, &i) == Some(Stop::Hit(Action::Open(Screen::Advanced))) {
                 break;
             }
         }
-        assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Search))));
+        assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Advanced))));
         press(&mut app, Key::Power, 8600);
-        assert_eq!(app.screen(), Screen::Search);
+        assert_eq!(app.screen(), Screen::Advanced);
         assert_eq!(app.focus_pane(), Pane::Detail);
         app.compose(&mut out, &f, &i, "12:00", 8650);
-        app.key(Key::Back, 8700);
-        assert_eq!(app.screen(), Screen::Settings);
-        assert_eq!(app.focus_pane(), Pane::Sidebar);
+        assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Search))), "search leads the advanced tools");
+        press(&mut app, Key::Power, 8700);
+        assert_eq!(app.screen(), Screen::Search);
         app.compose(&mut out, &f, &i, "12:00", 8750);
+        // Back leaves the search for the advanced tools, the light still on
+        // their first row; a second Back returns the light to the sidebar.
+        app.key(Key::Back, 8800);
+        assert_eq!((app.screen(), app.focus_pane()), (Screen::Advanced, Pane::Detail));
+        assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Search))));
+        app.key(Key::Back, 8900);
+        assert_eq!((app.screen(), app.focus_pane()), (Screen::Advanced, Pane::Sidebar));
+        app.compose(&mut out, &f, &i, "12:00", 8950);
         assert!(app.light_on(Pane::Sidebar, 0.0).is_some());
 
         // On a shorter landscape panel where Reboot falls below the viewport,
@@ -1123,15 +1153,17 @@ mod tests {
         let mut out = Canvas::new(TW, TH);
         app.compose(&mut out, &f, &i, "12:00", 0);
 
-        // Without a touchscreen, Sidebar starts lit immediately.
+        // Without a touchscreen, Sidebar starts lit immediately, on the device card.
         app.touchscreen_missing();
         assert!(app.keys);
         assert_eq!(app.focus_pane(), Pane::Sidebar);
-        assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Search))));
+        assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::About))), "the device card is the sidebar's first row");
         assert!(app.light_on(Pane::Sidebar, 0.0).is_some());
 
         // Holding Power on a Sidebar row strengthens the focus light and acts on release.
         press(&mut app, Key::VolumeDown, 100);
+        assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Decrypt))), "a volume press moves on down the rows");
+        press(&mut app, Key::VolumeUp, 150);
         let about_spot = lit(&mut app, &f, &i);
         assert_eq!(about_spot, Some(Stop::Hit(Action::Open(Screen::About))));
         app.key(Key::Power, 200);
@@ -1230,28 +1262,38 @@ mod tests {
     }
 
     #[test]
-    fn the_sidebar_search_bar_is_marked_while_the_search_shows() {
+    fn the_sidebar_marks_the_advanced_tools_while_their_search_shows() {
         let (f, i) = (fonts(), info());
         let mut app = App::new(Screen::Home, TW, TH, TPPD);
         let mut out = Canvas::new(TW, TH);
         app.compose(&mut out, &f, &i, "12:00", 0);
-        let bar = app.split.as_ref().unwrap().frame.as_ref().unwrap().hits.iter().find(|h| h.action == Action::Open(Screen::Search)).unwrap().rect;
-        // Past the bar's words, where only the bar itself is drawn.
-        let (x, y) = (bar.x + bar.w - bar.h, bar.centre().1);
-        let blue = |c: &Canvas| {
-            let k = ((y as u32 * TW + x as u32) * 4) as usize;
-            c.data[k + 2] as i32 - c.data[k] as i32
-        };
-        let plain = blue(&out);
-
-        app.open_from_sidebar(Screen::Search, 100);
+        // The reference sidebar has no search bar: the search opens from the
+        // advanced tools' page in the detail pane.
+        assert!(
+            !app.split.as_ref().unwrap().frame.as_ref().unwrap().hits.iter().any(|h| h.action == Action::Open(Screen::Search)),
+            "no search bar in the reference sidebar"
+        );
+        app.open_from_sidebar(Screen::Advanced, 100);
         app.compose(&mut out, &f, &i, "12:00", 2000);
-        assert_eq!(app.sidebar_active(), None, "no row is the search's");
-        assert!(blue(&out) > plain, "the bar takes the accent's tint");
+        assert_eq!(app.sidebar_active(), Some(Screen::Advanced));
+        let row = app.split.as_ref().unwrap().frame.as_ref().unwrap().hits.iter().find(|h| h.action == Action::Open(Screen::Advanced)).unwrap().rect;
+        let row_pixels = |out: &Canvas| -> Vec<u8> {
+            (row.y as u32..(row.y + row.h) as u32)
+                .flat_map(|y| (row.x as u32..(row.x + row.w) as u32).map(move |x| out.data[((y * TW + x) * 4) as usize]))
+                .collect()
+        };
+        let marked = row_pixels(&out);
 
-        app.open_from_sidebar(Screen::Settings, 3000);
-        app.compose(&mut out, &f, &i, "12:00", 5000);
-        assert_eq!(blue(&out), plain);
+        app.act(Action::Open(Screen::Search), 3000);
+        assert_eq!(app.screen(), Screen::Search);
+        assert_eq!(app.sidebar_active(), Some(Screen::Advanced), "the sidebar keeps marking where the search came from");
+        app.compose(&mut out, &f, &i, "12:00", 4000);
+        assert_eq!(row_pixels(&out), marked, "the advanced tools' row stays marked");
+
+        app.key(Key::Back, 5000);
+        assert_eq!(app.screen(), Screen::Advanced);
+        app.compose(&mut out, &f, &i, "12:00", 6000);
+        assert_eq!(app.sidebar_active(), Some(Screen::Advanced));
     }
 
     #[test]
@@ -1288,9 +1330,15 @@ mod tests {
         let mut app = App::new(Screen::Home, TW, TH, TPPD);
         let mut out = Canvas::new(TW, TH);
         app.compose(&mut out, &f, &i, "12:00", 0);
-        app.open_from_sidebar(Screen::Search, 100);
+        // The search opens from the advanced tools' page in the detail pane.
+        app.open_from_sidebar(Screen::Advanced, 100);
         app.compose(&mut out, &f, &i, "12:00", 2000);
         let sw = crate::theme::sidebar_width(TW, TPPD) as f32;
+        let search = app.frame(&f, &i).hits.iter().find(|h| h.action == Action::Open(Screen::Search)).unwrap().rect.centre();
+        app.touch(Touch::Down(0, sw + search.0, search.1), &f, 2050);
+        app.touch(Touch::Up(0), &f, 2060);
+        assert_eq!(app.screen(), Screen::Search);
+        app.compose(&mut out, &f, &i, "12:00", 2100);
         let row = |app: &App, screen| {
             let hits = &app.split.as_ref().unwrap().frame.as_ref().unwrap().hits;
             hits.iter().find(|h| h.action == Action::Open(screen)).unwrap().rect.centre()
