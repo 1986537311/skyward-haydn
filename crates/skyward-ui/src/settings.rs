@@ -37,9 +37,8 @@ pub struct Settings {
     /// The language the pages last spoke, as a locale, for a start that
     /// names none, as fastboot's does.
     pub spoken: Option<String>,
-    /// The dark pages, which a recovery that has never kept settings
-    /// starts with.
-    #[serde(default = "darker")]
+    /// The light pages, which a recovery starts with until the dark theme
+    /// is chosen.
     pub dark: bool,
     /// The screen's brightness, as a share of the panel's normal maximum:
     /// the light itself, wherever the slider's scale has it.
@@ -113,12 +112,6 @@ impl Default for Settings {
     fn default() -> Self {
         Settings::of(&State::default())
     }
-}
-
-/// The dark pages are the default of a recovery that has never kept a
-/// theme choice: `dark` missing from the settings file reads as on.
-fn darker() -> bool {
-    true
 }
 
 impl Default for Install {
@@ -441,13 +434,13 @@ mod tests {
     }
 
     #[test]
-    fn a_settings_file_without_a_theme_reads_the_dark_pages() {
+    fn a_settings_file_without_a_theme_reads_the_light_pages() {
         let kept = Settings::read("{}").unwrap();
         let mut state = State::default();
         kept.apply(&mut state);
-        assert!(state.dark, "a recovery that never chose a theme starts with the dark pages");
+        assert!(!state.dark, "a recovery that never chose a theme starts with the light pages");
         let none = Settings::default();
-        assert!(!none.dark, "the built default stays light; the dark pages are the deserialization default");
+        assert!(!none.dark, "the built default is light too");
     }
 
     #[test]
