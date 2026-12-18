@@ -162,6 +162,20 @@ fn main() -> anyhow::Result<()> {
         |app| app.state.data = Data::Locked { user: 0, keys: Keys::Digits, checking: false },
         5000,
     )?;
+    render(
+        &out,
+        "decrypt-pattern.png",
+        Screen::Decrypt,
+        |app| app.state.data = Data::Locked { user: 0, keys: Keys::Pattern, checking: false },
+        5000,
+    )?;
+    render(
+        &out,
+        "decrypt-password.png",
+        Screen::Decrypt,
+        |app| app.state.data = Data::Locked { user: 0, keys: Keys::Letters, checking: false },
+        5000,
+    )?;
     render(&out, "hybrid.png", Screen::HybridImages, |app| app.state.data = Data::Open, 5000)?;
     render(&out, "apps.png", Screen::Apps, |app| {
         app.state.data = Data::Open;
