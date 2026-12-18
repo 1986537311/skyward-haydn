@@ -2014,11 +2014,17 @@ impl App {
         Settings::of(&self.state)
     }
 
+    /// A recovery that kept no settings before starts with the dark pages,
+    /// as the settings file is written only once a theme is chosen.
+    pub fn start_dark(&mut self) {
+        self.state.dark = true;
+        self.refresh();
+    }
+
     /// Take the settings `kept` from the starts before, and speak the
     /// language chosen then, or else the one the system `named`, or else
     /// the one the pages last spoke.
-    pub fn take_settings(&mut self, kept: Option<&Settings>, named: Option<Lang>) {
-        if let Some(kept) = kept {
+    pub fn take_settings(&mut self, kept: Option<&Settings>, named: Option<Lang>) {        if let Some(kept) = kept {
             kept.apply(&mut self.state);
         }
         if !self.state.language_chosen

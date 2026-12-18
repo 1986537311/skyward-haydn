@@ -1591,6 +1591,11 @@ impl<'a> Pages<'a> {
             }
         };
         app.take_settings(kept.held(), named);
+        // A recovery that has never kept a theme choice starts with the
+        // dark pages.
+        if kept.held().is_none() {
+            app.start_dark();
+        }
         for what in missing {
             app.started_without(what);
         }

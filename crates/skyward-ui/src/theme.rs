@@ -314,53 +314,53 @@ const LIGHT: Palette = Palette {
 };
 
 const DARK: Palette = Palette {
-    bg: Rgba::rgb(0, 0, 0),
-    card: Rgba::rgb(28, 28, 28),
-    text: Rgba::rgb(237, 237, 237),
-    subtitle: Rgba::rgb(140, 140, 140),
-    value: Rgba::rgb(128, 128, 128),
-    section: Rgba::rgb(107, 113, 134),
-    chevron: Rgba::rgb(77, 77, 77),
-    accent: Rgba::rgb(84, 136, 248),
-    track: Rgba::rgb(46, 46, 46),
-    switch_off: Rgba::rgb(58, 58, 58),
-    search: Rgba::rgb(28, 28, 28),
-    search_icon: Rgba::rgb(110, 110, 110),
+    // The reference dark style: a near-black page, white words, and the
+    // three accent inks — blue, green and orange — used for the controls,
+    // statuses and confirmations.
+    bg: Rgba::rgb(16, 16, 16),
+    card: Rgba::rgb(26, 26, 26),
+    text: Rgba::rgb(240, 240, 240),
+    subtitle: Rgba::rgb(150, 150, 150),
+    value: Rgba::rgb(125, 125, 125),
+    section: Rgba::rgb(118, 130, 150),
+    chevron: Rgba::rgb(90, 90, 90),
+    accent: Rgba::rgb(80, 128, 224),
+    track: Rgba::rgb(44, 44, 44),
+    switch_off: Rgba::rgb(54, 54, 54),
+    search: Rgba::rgb(30, 30, 30),
+    search_icon: Rgba::rgb(120, 120, 120),
     // White at 36%: 110 over the search field.
     placeholder: Rgba::rgb(255, 255, 255).with_alpha(92),
-    badge: Rgba::rgb(29, 40, 64),
-    avatar: Rgba::rgb(51, 51, 51),
-    avatar_glyph: Rgba::rgb(140, 140, 140),
-    status: Rgba::rgb(224, 224, 224),
-    // The stock status bar's light icons, sampled over black and over the
-    // lock screen's wallpaper.
+    badge: Rgba::rgb(30, 42, 70),
+    avatar: Rgba::rgb(240, 128, 48),
+    avatar_glyph: Rgba::rgb(255, 255, 255),
+    status: Rgba::rgb(240, 240, 240),
+    // The reference greens and orange: charging fills green, a low level
+    // fills orange, and the rest white over the dark page.
     battery: BatteryInk {
-        // As the stock Settings fill it over black and over a dark grey: the
-        // green they fill with over light pages too.
-        charging: Rgba::rgb(29, 205, 58),
-        low: Rgba::rgb(230, 75, 59),
+        charging: Rgba::rgb(48, 208, 128),
+        low: Rgba::rgb(240, 128, 48),
         level: Rgba::rgb(255, 255, 255).with_alpha(232),
         empty: Rgba::rgb(255, 255, 255).with_alpha(94),
-        // As the stock Settings draw it over black and over a dark grey.
         bolt: Rgba::rgb(255, 255, 255).with_alpha(207),
     },
-    mono_icon: Rgba::rgb(110, 110, 110),
-    danger: Rgba::rgb(255, 92, 84),
-    danger_soft: Rgba::rgb(52, 24, 24),
-    info: Rgba::rgb(214, 214, 214),
+    mono_icon: Rgba::rgb(120, 120, 120),
+    danger: Rgba::rgb(240, 128, 48),
+    danger_soft: Rgba::rgb(58, 36, 16),
+    info: Rgba::rgb(222, 222, 222),
     outline: Rgba::rgb(140, 140, 140),
     spec_label: Rgba::rgb(128, 128, 128),
     // White as strong as the black in the light theme.
     row_press: Rgba::rgb(255, 255, 255).with_alpha(30),
     button_press: Rgba::rgb(255, 255, 255).with_alpha(26),
     // As far from the card as the light theme's are from its own.
-    round: Rgba::rgb(41, 41, 41),
-    round_mark: Rgba::rgb(118, 118, 118),
+    round: Rgba::rgb(46, 46, 46),
+    round_mark: Rgba::rgb(128, 128, 128),
     // The arrows as much softer than the chevron as in the light theme; the
     // list a step lighter than the cards it opens over, and its shadow
     // darker, for it to show on them.
-    updown: Rgba::rgb(54, 54, 54),
-    popup: Rgba::rgb(41, 41, 41),
+    updown: Rgba::rgb(60, 60, 60),
+    popup: Rgba::rgb(40, 40, 40),
     shadow: Rgba::rgb(0, 0, 0).with_alpha(77),
 };
 

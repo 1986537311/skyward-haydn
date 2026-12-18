@@ -80,6 +80,7 @@ fn render(out: &PathBuf, name: &str, screen: Screen, configure: impl FnOnce(&mut
     let fonts = fonts()?;
     let info = info();
     let mut app = App::new(screen, W, H, PPD);
+    app.start_dark();
     app.state.lang = Lang::Hans;
     configure(&mut app);
     let _ = app.arrive();
@@ -129,6 +130,7 @@ fn home_after_unlock(out: &PathBuf) -> anyhow::Result<()> {
     let fonts = fonts()?;
     let info = info();
     let mut app = App::new(Screen::Splash, W, H, PPD);
+    app.start_dark();
     app.state.lang = Lang::Hans;
     let _ = app.arrive();
     app.data_waiting(Some((0, Keys::Digits)));
