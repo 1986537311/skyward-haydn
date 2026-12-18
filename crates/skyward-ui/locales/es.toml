@@ -593,6 +593,7 @@ switch_and_reboot = "Desliza para cambiar y reiniciar"
 remove = "Desliza para quitar"
 
 [page]
+search = "Search"
 root_modules = "Módulos"
 home = "Inicio"
 wlan = "Wi-Fi"
@@ -608,6 +609,7 @@ screen_timeout = "Apagado de pantalla"
 update = "Actualización del sistema"
 skyward_update = "Actualizar Skyward"
 files = "Archivos"
+hybrid_images = "Hybrid images"
 terminal = "Terminal"
 language = "Idioma"
 time_zone = "Zona horaria"
@@ -740,6 +742,8 @@ draw_pattern = "Dibuja el patrón de bloqueo"
 draw_pattern_of = "Dibuja el patrón de bloqueo del usuario {user}"
 enter_lock = "Escribe el bloqueo de pantalla"
 enter_lock_of = "Escribe el bloqueo de pantalla del usuario {user}"
+enter_pin = "Enter the screen lock PIN"
+enter_pin_of = "Enter user {user}'s screen lock PIN"
 checking = "Comprobando"
 to_see_files = "Descifra para ver los archivos del teléfono"
 wrong_pattern = "Patrón incorrecto"
@@ -1644,3 +1648,6 @@ other = "{n} módulos"
 
 [shade]
 title = "Centro de control"
+
+[hybrid_images]
+note = "Boot images, system updates and backups in one place."

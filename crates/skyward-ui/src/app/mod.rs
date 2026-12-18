@@ -99,6 +99,9 @@ pub use wlan::*;
 pub enum Screen {
     Decrypt,
     Home,
+    /// The launch screen: the Skyward wordmark over its colour field while
+    /// the data partition opens and the pages come up.
+    Splash,
     Settings,
     Reboot,
     Wipe,
@@ -150,6 +153,9 @@ pub enum Screen {
     Modules,
     /// Installing a module from a zip: what it will do, and how it goes.
     ModuleInstall,
+    /// The phone's boot, recovery and system images: installing, updating,
+    /// backing up and switching them, gathered in one place.
+    HybridImages,
     /// Giving the data partition's files the SELinux labels the installed
     /// system's rules give them: what it does and a swipe to start, then
     /// how far it has come and how it ended.
@@ -891,6 +897,9 @@ enum Press {
 }
 
 const TOAST_MS: u64 = 2000;
+/// How long the launch screen holds before the pages come up, while the
+/// data partition opens behind it.
+const SPLASH_MS: u64 = 2200;
 /// How far down the top of the screen a finger lands to pull the control
 /// centre, in dp: the status bar.
 const SHADE_PULL_DP: f32 = 40.0;
@@ -1431,6 +1440,9 @@ pub struct App {
     bring: Option<(Action, Option<u64>)>,
     /// The About page's moving field, while that page shows.
     glow: Option<GlowClock>,
+    /// When the launch screen began, while it shows; none once the pages
+    /// have come up.
+    splash_since: Option<u64>,
     /// The terminal page's shell, from when it is first opened; it goes on
     /// while other pages show.
     term: Option<Term>,
@@ -1549,6 +1561,7 @@ impl App {
             snap: false,
             bring: None,
             glow: None,
+            splash_since: None,
             term: None,
             display_on: true,
             active: None,
@@ -1735,6 +1748,7 @@ impl App {
             darkens,
             chord,
             sidebar,
+            self.splash_since.map(|s| s + SPLASH_MS),
             self.lock_deadline(),
         ]
         .into_iter()
@@ -1903,7 +1917,7 @@ impl App {
                 self.cue = None;
             }
         }
-        if self.screen() == Screen::About {
+        if matches!(self.screen(), Screen::About | Screen::Splash) {
             let look = self.theme().hero.glow;
             match &mut self.glow {
                 Some(g) if std::ptr::eq(g.look(), look) => g.advance(now),
@@ -1913,6 +1927,12 @@ impl App {
                 self.dirty = true;
             }
         }
+        if self.screen() == Screen::Splash {
+            let since = *self.splash_since.get_or_insert(now);
+            if now >= since + SPLASH_MS {
+                fx.extend(self.splash_done());
+            }
+        }
         self.follow_scroll(now);
         if self.split_active() {
             self.tick_sidebar(now);
@@ -1920,9 +1940,13 @@ impl App {
         fx
     }
 
-    /// Whether the About page's field is on screen, moving.
+    /// Whether the About page's or the launch screen's field is on screen,
+    /// moving.
     fn glowing(&self) -> bool {
-        self.glow.is_some() && self.display_on && self.top().1 < self.theme().m.dp(ABOUT_FIELD_DP)
+        self.glow.is_some()
+            && self.display_on
+            && matches!(self.screen(), Screen::About | Screen::Splash)
+            && self.top().1 < self.theme().m.dp(ABOUT_FIELD_DP)
     }
 
     /// Whether the bar's title and the bar belong over the rendered page

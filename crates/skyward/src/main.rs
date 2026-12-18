@@ -1006,7 +1006,8 @@ fn recovery() -> Result<()> {
                 programs.extend(prepare(&cfg, booted_slot()?)?);
             }
             let root = Path::new("/");
-            ui::run(&cfg, &programs, &root.join(ramdisk::FONT), &root.join(ramdisk::MONO), kept, request, Screen::Home, None)
+            let start = if request.work == bcb::Work::Menu { Screen::Splash } else { Screen::Home };
+            ui::run(&cfg, &programs, &root.join(ramdisk::FONT), &root.join(ramdisk::MONO), kept, request, start, None)
         }
         #[cfg(not(target_os = "android"))]
         {

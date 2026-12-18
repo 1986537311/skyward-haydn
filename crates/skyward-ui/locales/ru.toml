@@ -598,6 +598,7 @@ switch_and_reboot = "Свайп для переключения и переза�
 remove = "Свайп для удаления"
 
 [page]
+search = "Search"
 root_modules = "Модули"
 home = "Главная"
 wlan = "Wi-Fi"
@@ -613,6 +614,7 @@ screen_timeout = "Отключение экрана"
 update = "Обновление системы"
 skyward_update = "Обновление Skyward"
 files = "Проводник"
+hybrid_images = "Hybrid images"
 terminal = "Терминал"
 language = "Язык"
 time_zone = "Часовой пояс"
@@ -745,6 +747,8 @@ draw_pattern = "Нарисуйте графический ключ"
 draw_pattern_of = "Графический ключ пользователя {user}"
 enter_lock = "Введите PIN-код или пароль"
 enter_lock_of = "PIN-код или пароль пользователя {user}"
+enter_pin = "Enter the screen lock PIN"
+enter_pin_of = "Enter user {user}'s screen lock PIN"
 checking = "Проверка"
 to_see_files = "Расшифруйте, чтобы увидеть файлы"
 wrong_pattern = "Неверный графический ключ"
@@ -1659,3 +1663,6 @@ other = "{n} модуля"
 
 [shade]
 title = "Центр управления"
+
+[hybrid_images]
+note = "Boot images, system updates and backups in one place."

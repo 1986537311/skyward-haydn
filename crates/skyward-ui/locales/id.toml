@@ -583,6 +583,7 @@ switch_and_reboot = "Geser untuk beralih dan mulai ulang"
 remove = "Geser untuk hapus"
 
 [page]
+search = "Search"
 root_modules = "Modul"
 home = "Beranda"
 wlan = "Wi-Fi"
@@ -598,6 +599,7 @@ screen_timeout = "Waktu tunggu layar"
 update = "Update sistem"
 skyward_update = "Update Skyward"
 files = "Pengelola file"
+hybrid_images = "Hybrid images"
 terminal = "Terminal"
 language = "Bahasa"
 time_zone = "Zona waktu"
@@ -730,6 +732,8 @@ draw_pattern = "Gambar pola kunci layar"
 draw_pattern_of = "Gambar pola kunci layar pengguna {user}"
 enter_lock = "Masukkan kunci layar"
 enter_lock_of = "Masukkan kunci layar pengguna {user}"
+enter_pin = "Enter the screen lock PIN"
+enter_pin_of = "Enter user {user}'s screen lock PIN"
 checking = "Memeriksa"
 to_see_files = "Dekripsi untuk melihat file ponsel"
 wrong_pattern = "Pola salah"
@@ -1614,3 +1618,6 @@ other = "{n} modul"
 
 [shade]
 title = "Pusat kontrol"
+
+[hybrid_images]
+note = "Boot images, system updates and backups in one place."

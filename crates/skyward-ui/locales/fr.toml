@@ -593,6 +593,7 @@ switch_and_reboot = "Glisser pour basculer et redémarrer"
 remove = "Glisser pour supprimer"
 
 [page]
+search = "Search"
 root_modules = "Modules"
 home = "Accueil"
 wlan = "Wi-Fi"
@@ -608,6 +609,7 @@ screen_timeout = "Mise en veille"
 update = "Mise à jour du système"
 skyward_update = "Mise à jour de Skyward"
 files = "Fichiers"
+hybrid_images = "Hybrid images"
 terminal = "Terminal"
 language = "Langue"
 time_zone = "Fuseau horaire"
@@ -740,6 +742,8 @@ draw_pattern = "Dessinez le schéma de verrouillage"
 draw_pattern_of = "Dessinez le schéma de l’utilisateur {user}"
 enter_lock = "Saisissez le code de verrouillage"
 enter_lock_of = "Saisissez le code de l’utilisateur {user}"
+enter_pin = "Enter the screen lock PIN"
+enter_pin_of = "Enter user {user}'s screen lock PIN"
 checking = "Vérification"
 to_see_files = "Déchiffrez pour voir les fichiers du téléphone"
 wrong_pattern = "Schéma incorrect"
@@ -1644,3 +1648,6 @@ other = "{n} modules"
 
 [shade]
 title = "Centre de contrôle"
+
+[hybrid_images]
+note = "Boot images, system updates and backups in one place."

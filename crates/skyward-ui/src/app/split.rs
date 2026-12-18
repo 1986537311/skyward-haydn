@@ -14,6 +14,7 @@ pub(super) fn sidebar_section(screen: Screen, of_restore: bool) -> Option<Screen
         Screen::Install | Screen::Choose(_) | Screen::Installing => Some(Screen::Install),
         Screen::Backup => Some(Screen::Backup),
         Screen::Modules | Screen::ModuleInstall => Some(Screen::Modules),
+        Screen::HybridImages => Some(Screen::HybridImages),
         Screen::BackupJob | Screen::BackupName => Some(if of_restore { Screen::Restore } else { Screen::Backup }),
         Screen::Restore | Screen::RestoreBackup => Some(Screen::Restore),
         Screen::Mount => Some(Screen::Mount),
@@ -44,7 +45,7 @@ pub(super) fn sidebar_section(screen: Screen, of_restore: bool) -> Option<Screen
         | Screen::TimeZones(_)
         | Screen::SkywardUpdate => Some(Screen::Settings),
         Screen::Reboot => Some(Screen::Reboot),
-        Screen::Home | Screen::Search | Screen::Fastboot | Screen::CantStart | Screen::Unhandled => None,
+        Screen::Home | Screen::Splash | Screen::Search | Screen::Fastboot | Screen::CantStart | Screen::Unhandled => None,
     }
 }
 

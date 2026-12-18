@@ -593,6 +593,7 @@ switch_and_reboot = "Scorri per cambiare e riavviare"
 remove = "Scorri per rimuovere"
 
 [page]
+search = "Search"
 root_modules = "Moduli"
 home = "Home"
 wlan = "Wi-Fi"
@@ -608,6 +609,7 @@ screen_timeout = "Spegnimento schermo"
 update = "Aggiornamento di sistema"
 skyward_update = "Aggiornamento Skyward"
 files = "Gestione file"
+hybrid_images = "Hybrid images"
 terminal = "Terminale"
 language = "Lingua"
 time_zone = "Fuso orario"
@@ -740,6 +742,8 @@ draw_pattern = "Traccia la sequenza di sblocco"
 draw_pattern_of = "Traccia la sequenza di sblocco dell'utente {user}"
 enter_lock = "Inserisci il blocco schermo"
 enter_lock_of = "Inserisci il blocco schermo dell'utente {user}"
+enter_pin = "Enter the screen lock PIN"
+enter_pin_of = "Enter user {user}'s screen lock PIN"
 checking = "Verifica in corso"
 to_see_files = "Decripta per vedere i file del telefono"
 wrong_pattern = "Sequenza errata"
@@ -1644,3 +1648,6 @@ other = "{n} moduli"
 
 [shade]
 title = "Centro di controllo"
+
+[hybrid_images]
+note = "Boot images, system updates and backups in one place."

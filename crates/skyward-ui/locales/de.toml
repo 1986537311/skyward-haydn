@@ -588,6 +588,7 @@ switch_and_reboot = "Zum Wechseln und Neustarten schieben"
 remove = "Zum Entfernen schieben"
 
 [page]
+search = "Search"
 root_modules = "Module"
 home = "Startseite"
 wlan = "WLAN"
@@ -603,6 +604,7 @@ screen_timeout = "Display-Timeout"
 update = "Systemupdate"
 skyward_update = "Skyward-Update"
 files = "Dateimanager"
+hybrid_images = "Hybrid images"
 terminal = "Terminal"
 language = "Sprache"
 time_zone = "Zeitzone"
@@ -735,6 +737,8 @@ draw_pattern = "Entsperrmuster zeichnen"
 draw_pattern_of = "Entsperrmuster von Nutzer {user} zeichnen"
 enter_lock = "Displaysperre eingeben"
 enter_lock_of = "Displaysperre von Nutzer {user} eingeben"
+enter_pin = "Enter the screen lock PIN"
+enter_pin_of = "Enter user {user}'s screen lock PIN"
 checking = "Wird geprüft"
 to_see_files = "Entschlüsseln, um die Dateien zu sehen"
 wrong_pattern = "Falsches Muster"
@@ -1629,3 +1633,6 @@ other = "{n} Module"
 
 [shade]
 title = "Kontrollzentrum"
+
+[hybrid_images]
+note = "Boot images, system updates and backups in one place."

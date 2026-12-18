@@ -598,6 +598,7 @@ switch_and_reboot = "Проведіть, щоб перемкнути й пере
 remove = "Проведіть, щоб видалити"
 
 [page]
+search = "Search"
 root_modules = "Модулі"
 home = "Головна"
 wlan = "Wi-Fi"
@@ -613,6 +614,7 @@ screen_timeout = "Час вимкнення екрана"
 update = "Оновлення системи"
 skyward_update = "Оновлення Skyward"
 files = "Файловий менеджер"
+hybrid_images = "Hybrid images"
 terminal = "Термінал"
 language = "Мова"
 time_zone = "Часовий пояс"
@@ -745,6 +747,8 @@ draw_pattern = "Намалюйте ключ розблокування"
 draw_pattern_of = "Намалюйте ключ розблокування користувача {user}"
 enter_lock = "Введіть пароль блокування екрана"
 enter_lock_of = "Введіть пароль блокування екрана користувача {user}"
+enter_pin = "Enter the screen lock PIN"
+enter_pin_of = "Enter user {user}'s screen lock PIN"
 checking = "Перевірка"
 to_see_files = "Розшифруйте, щоб побачити файли телефона"
 wrong_pattern = "Неправильний ключ розблокування"
@@ -1659,3 +1663,6 @@ other = "{n} модуля"
 
 [shade]
 title = "Центр керування"
+
+[hybrid_images]
+note = "Boot images, system updates and backups in one place."

@@ -588,6 +588,7 @@ switch_and_reboot = "Trượt để chuyển và khởi động lại"
 remove = "Trượt để gỡ"
 
 [page]
+search = "Search"
 root_modules = "Mô-đun"
 home = "Trang chủ"
 wlan = "Wi-Fi"
@@ -603,6 +604,7 @@ screen_timeout = "Tự tắt màn hình"
 update = "Cập nhật hệ thống"
 skyward_update = "Cập nhật Skyward"
 files = "Quản lý tệp"
+hybrid_images = "Hybrid images"
 terminal = "Terminal"
 language = "Ngôn ngữ"
 time_zone = "Múi giờ"
@@ -735,6 +737,8 @@ draw_pattern = "Vẽ hình mở khóa"
 draw_pattern_of = "Vẽ hình mở khóa của người dùng {user}"
 enter_lock = "Nhập mã khóa màn hình"
 enter_lock_of = "Nhập mã khóa màn hình của người dùng {user}"
+enter_pin = "Enter the screen lock PIN"
+enter_pin_of = "Enter user {user}'s screen lock PIN"
 checking = "Đang kiểm tra"
 to_see_files = "Giải mã để xem tệp của điện thoại"
 wrong_pattern = "Hình mở khóa không đúng"
@@ -1629,3 +1633,6 @@ other = "{n} mô-đun"
 
 [shade]
 title = "Trung tâm điều khiển"
+
+[hybrid_images]
+note = "Boot images, system updates and backups in one place."

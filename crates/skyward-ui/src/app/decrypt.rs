@@ -118,10 +118,17 @@ impl App {
             self.leave(true);
             if self.stack.len() > self.min_stack() {
                 self.stack.pop();
+                if self.screen() == Screen::Home {
+                    // The unlock page was opened over the home page before it
+                    // was ever scrolled to the top; come back to the top, as
+                    // the reference home is shown.
+                    self.top_mut().1 = 0.0;
+                }
             } else {
                 *self.top_mut() = (Screen::Home, 0.0, Focus::Unset);
             }
             self.settle_page();
+            self.dirty = true;
             if let Some(after) = after {
                 self.open(after);
             }

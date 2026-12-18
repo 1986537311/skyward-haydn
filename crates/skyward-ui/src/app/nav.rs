@@ -376,11 +376,38 @@ impl App {
         self.arrive_at(self.screen())
     }
 
+    /// The launch screen has shown long enough: come up on the unlock page
+    /// while a user's files wait on their screen lock, or on the home page
+    /// once the data partition is open. The data partition was asked to open
+    /// when the launch screen arrived.
+    pub(super) fn splash_done(&mut self) -> Vec<Effect> {
+        if self.screen() != Screen::Splash {
+            return Vec::new();
+        }
+        self.splash_since = None;
+        let unlock = !self.state.kept_lock && matches!(self.state.data, Data::Locked { .. } | Data::Opening);
+        if unlock {
+            self.stack.clear();
+            self.stack.push((Screen::Home, 0.0, Focus::Unset));
+            self.stack.push((Screen::Decrypt, 0.0, Focus::Unset));
+        } else {
+            *self.top_mut() = (Screen::Home, 0.0, Focus::Unset);
+        }
+        self.settle_page();
+        self.dirty = true;
+        let fx = self.arrive_at(self.screen());
+        self.refresh();
+        fx
+    }
+
     /// What a page asks of the runtime as it opens: what it shows read, or
     /// started. The decrypt page opens the data partition, which is also
     /// how it learns which control a user's screen lock is answered with.
     pub(super) fn arrive_at(&mut self, s: Screen) -> Vec<Effect> {
         match s {
+            // The launch screen opens the data partition while it shows, so
+            // that the unlock page or the home page is ready when it ends.
+            Screen::Splash => self.open_data(),
             // A recovery comes up with the data partition closed. A screen
             // lock kept opens it without a word typed, behind the home page:
             // the page that opens it stands in front only when there is none

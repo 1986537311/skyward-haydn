@@ -583,6 +583,7 @@ switch_and_reboot = "スライドして切り替えと再起動"
 remove = "スライドして削除"
 
 [page]
+search = "Search"
 root_modules = "モジュール"
 home = "ホーム"
 wlan = "Wi-Fi"
@@ -598,6 +599,7 @@ screen_timeout = "画面消灯"
 update = "システムアップデート"
 skyward_update = "Skyward アップデート"
 files = "ファイルマネージャー"
+hybrid_images = "Hybrid images"
 terminal = "ターミナル"
 language = "言語"
 time_zone = "タイムゾーン"
@@ -730,6 +732,8 @@ draw_pattern = "画面ロックのパターンを入力"
 draw_pattern_of = "ユーザー {user} の画面ロックのパターンを入力"
 enter_lock = "画面ロックを入力"
 enter_lock_of = "ユーザー {user} の画面ロックを入力"
+enter_pin = "Enter the screen lock PIN"
+enter_pin_of = "Enter user {user}'s screen lock PIN"
 checking = "確認中"
 to_see_files = "復号するとデバイス内のファイルを表示できます"
 wrong_pattern = "パターンが正しくありません"
@@ -1614,3 +1618,6 @@ other = "{n} 個のモジュール"
 
 [shade]
 title = "コントロールセンター"
+
+[hybrid_images]
+note = "Boot images, system updates and backups in one place."

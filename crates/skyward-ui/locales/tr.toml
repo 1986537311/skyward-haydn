@@ -588,6 +588,7 @@ switch_and_reboot = "Geçip yeniden başlatmak için kaydırın"
 remove = "Kaldırmak için kaydırın"
 
 [page]
+search = "Search"
 root_modules = "Modüller"
 home = "Ana sayfa"
 wlan = "Wi-Fi"
@@ -603,6 +604,7 @@ screen_timeout = "Ekran zaman aşımı"
 update = "Sistem güncellemesi"
 skyward_update = "Skyward güncellemesi"
 files = "Dosya yöneticisi"
+hybrid_images = "Hybrid images"
 terminal = "Terminal"
 language = "Dil"
 time_zone = "Saat dilimi"
@@ -735,6 +737,8 @@ draw_pattern = "Ekran kilidi desenini çizin"
 draw_pattern_of = "Kullanıcı {user} için ekran kilidi desenini çizin"
 enter_lock = "Ekran kilidini girin"
 enter_lock_of = "Kullanıcı {user} için ekran kilidini girin"
+enter_pin = "Enter the screen lock PIN"
+enter_pin_of = "Enter user {user}'s screen lock PIN"
 checking = "Doğrulanıyor"
 to_see_files = "Telefonun dosyalarını görmek için şifreyi çözün"
 wrong_pattern = "Yanlış desen"
@@ -1629,3 +1633,6 @@ other = "{n} modül"
 
 [shade]
 title = "Kontrol merkezi"
+
+[hybrid_images]
+note = "Boot images, system updates and backups in one place."

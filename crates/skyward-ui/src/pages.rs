@@ -1,6 +1,6 @@
 use crate::app::{
     Action, BackupAt, BackupEnd, BackupField, BackupJob, Check, ClashChoice, Confirm, Damage, Data, Dock, DownloadEnd, EraseStop, Field, FileKind,
-    FileOp, FileTask, Fold, Folder, Frame, FsAction, FsChoice, FsRow, Have, HeroArt, Hit, Install, JobEnd, Keep, Keys, LeftOut, LeftOutWhy, Log,
+    FileOp, FileTask, Folder, Frame, FsAction, FsChoice, FsRow, Have, HeroArt, Hit, Install, JobEnd, Keep, Keys, LeftOut, LeftOutWhy, Log,
     Menu, Missing, ModuleStage, Part, Pick, Place, Region, Rows,
     Screen, SkywardCheck, SkywardEnd, SkywardJob, SkywardStage, Slider, Source, State, Switch, SystemsWork, Target, UsbDrive, UsbLink, Wanted, Wipe,
     ADDABLE, BACKUP_PARTS, DATA_PART, DATA_PARTITION, DOWNLOADS, FASTBOOT_CHOICES, LOGS, MEDIA_PART, SCREEN_OFF, TARGETS, TIME_ZONES, UTC, WIPES, installs, listed, slider_place, starting,
@@ -67,6 +67,7 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
     match screen {
         Screen::Decrypt => decrypt(cx),
         Screen::Home => home(cx),
+        Screen::Splash => splash(cx),
         Screen::Settings => settings(cx),
         Screen::Reboot => reboot(cx),
         Screen::Wipe => wipe(cx),
@@ -93,6 +94,7 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::Terminal => terminal(cx),
         Screen::Modules => modules(cx),
         Screen::ModuleInstall => module_install(cx),
+        Screen::HybridImages => hybrid_images(cx),
         Screen::Relabel => relabel(cx),
         Screen::Filesystems => filesystems(cx),
         Screen::Filesystem => filesystem(cx),
@@ -211,9 +213,25 @@ fn hits(rects: &[Rect], actions: &[Action]) -> Vec<Hit> {
     rects.iter().zip(actions).map(|(&rect, &action)| Hit { rect, action }).collect()
 }
 
-/// Recovery home, laid out like the Settings root: title, search, a device
-/// card, then grouped entries. The status bar carries the readings: the
-/// slot, the data partition's lock and the battery's temperature.
+/// The launch screen: the Skyward wordmark centred over its colour field,
+/// while the data partition opens and the pages come up.
+pub fn splash(cx: &Ctx) -> Frame {
+    let (t, f) = (cx.t, cx.f);
+    let m = &t.m;
+    let px = m.dp(42.0);
+    let cap_top = (m.h as f32 * 0.47 - f.display.cap(px) / 2.0).max(0.0);
+    let art = HeroArt {
+        wordmark: widgets::wordmark(t, f, "Skyward", cap_top, px),
+        version: widgets::version_line(t, f, ""),
+        author: widgets::author_line(t, f, ""),
+        runs: Vec::new(),
+    };
+    Frame { header: false, back: false, hero: Some(art), ..Frame::new(t, Canvas::new(m.w, 0), Vec::new(), HOME_TITLE, 0.0) }
+}
+
+/// Recovery home, laid out like the Settings root: title, a device card,
+/// then grouped entries. The status bar carries the readings: the slot, the
+/// data partition's lock and the battery's temperature.
 pub fn home(cx: &Ctx) -> Frame {
     home_with_active(cx, None)
 }
@@ -223,18 +241,18 @@ pub fn home_with_active(cx: &Ctx, active: Option<Screen>) -> Frame {
     let (t, f, i, l) = (cx.t, cx.f, cx.info, cx.state.lang);
     let mut c = long_page(cx);
     let mut out = Vec::new();
-    // The search bar is left room on the page and drawn over it, folding
-    // away as the page scrolls up.
-    let bar = Rect::new(t.m.margin, t.m.content_top, t.m.w as f32 - t.m.margin * 2.0, t.m.search_h);
-    let mut y = bar.y + bar.h + t.m.after_search;
-    let cards_top = y;
-    let fold = Fold { bar, hint: l.pick(texts::search::HINT), span: cards_top - bar.y };
-    out.push(Hit { rect: bar, action: Action::Open(Screen::Search) });
+    // The reference home is denser than the stock pages: its device card is
+    // deeper and its rows shorter, so all the entries fit on one screen.
+    let mut compact = *t;
+    compact.m.row_h = compact.m.dp(39.7);
+    let mut card = compact;
+    card.m.account_row_h = card.m.dp(80.0);
+    // The reference home has no search bar: the title gives way to the
+    // cards directly, as on the stock settings home.
+    let cards_top = t.m.content_top;
+    let mut y = cards_top;
 
-    let sub = match &i.os_version {
-        Some(v) => format!("{} · {v}", i.codename),
-        None => i.codename.clone(),
-    };
+    let sub = i.codename.clone();
     // Under the phone's name the card holds only what asks for something to
     // be done: a battery too low to install on, an update waiting to merge,
     // and a restart into the slot the system does not run from now.
@@ -283,19 +301,16 @@ pub fn home_with_active(cx: &Ctx, active: Option<Screen>) -> Frame {
     } else {
         opens.iter().position(|open| active.is_some_and(|a| *open == Some(Action::Open(a)))).map(|k| k + 1)
     };
-    let card = widgets::device_card_active(&mut c, t, f, y, &i.model, &sub, &rows, card_active);
+    let card = widgets::device_card_active(&mut c, &card, f, y, &i.model, &sub, &rows, card_active);
     out.push(Hit { rect: card.rows[0], action: Action::Open(Screen::About) });
     out.extend(card.rows[1..].iter().zip(&opens).filter_map(|(&rect, open)| open.map(|action| Hit { rect, action })));
     y = card.bottom + t.m.card_gap;
-    // On a phone whose WLAN the recovery brings up, the WLAN comes first
-    // under the device, as on the stock settings home; with it, where the
-    // phone can hold a second system, the two systems.
+    // Where the phone can hold a second system, the two systems come first
+    // under the device. The WLAN is turned on from the control centre over
+    // the status bar and has its page in the options, as on the reference
+    // home.
     let mut rows = Vec::new();
     let mut opens = Vec::new();
-    if let Some(w) = &cx.state.wlan {
-        rows.push(Row::new(l.pick(texts::page::WLAN)).icon(BLUE, Icon::Wlan).trail(Trail::Value(fmt::wlan_value(l, w))));
-        opens.push(Action::Open(Screen::Wlan));
-    }
     let starts = systems_value(cx);
     if cx.state.offers(Screen::Systems) {
         let row = Row::new(l.pick(texts::page::DUAL_BOOT)).icon(PURPLE, Icon::Systems);
@@ -307,45 +322,48 @@ pub fn home_with_active(cx: &Ctx, active: Option<Screen>) -> Frame {
     }
     if !rows.is_empty() {
         let first_active = opens.iter().position(|open| active.is_some_and(|a| *open == Action::Open(a)));
-        let first = widgets::list_active(&mut c, t, f, y, &rows, first_active);
+        let first = widgets::list_active(&mut c, &compact, f, y, &rows, first_active);
         out.extend(hits(&first.rows, &opens));
         y = first.bottom + t.m.card_gap;
     }
-    // The row says nothing of the partition, and leads to the page: while
-    // the owner's files are closed, the page that opens them stands in
-    // front of it, and the modules open once it has.
-    let served = modules_value(cx);
-    let mut modules = Row::new(l.pick(texts::page::ROOT_MODULES)).icon(SLATE, Icon::Module);
-    if let Some(value) = &served {
-        modules = modules.trail(Trail::Value(value));
-    }
-    let tool_screens =
-        [Screen::Install, Screen::Backup, Screen::Modules, Screen::Restore, Screen::Mount, Screen::Decrypt];
+    // The reference home: the data, files, root modules, apps, install,
+    // backup, restore and image pages in one group, then the tools and the
+    // restarts. The row for the modules says nothing of the partition and
+    // leads to the page: while the owner's files are closed, the page that
+    // opens them stands in front of it, and the modules open once it has.
+    let tool_screens = [
+        Screen::Decrypt,
+        Screen::Files,
+        Screen::Modules,
+        Screen::Install,
+        Screen::Backup,
+        Screen::Restore,
+        Screen::HybridImages,
+    ];
     let tools_active = active.and_then(|a| tool_screens.iter().position(|&s| s == a));
-    let tools = widgets::list_active(&mut c, t, f, y, &[
+    let tools = widgets::list_active(&mut c, &compact, f, y, &[
+        Row::new(l.pick(texts::page::DECRYPT)).icon(BLUE, Icon::Lock).trail(Trail::Value(fmt::data(l, &cx.state.data))),
+        Row::new(l.pick(texts::page::FILES)).icon(BLUE, Icon::Folder),
+        Row::new(l.pick(texts::page::ROOT_MODULES)).icon(BLUE, Icon::Module),
         Row::new(l.pick(texts::page::INSTALL)).icon(GREEN, Icon::Install),
         Row::new(l.pick(texts::page::BACKUP)).icon(BLUE, Icon::Backup),
-        modules,
         Row::new(l.pick(texts::page::RESTORE)).icon(PURPLE, Icon::Restore),
-        Row::new(l.pick(texts::page::MOUNT)).icon(SLATE, Icon::Mount),
-        Row::new(l.pick(texts::page::DECRYPT)).icon(BLUE, Icon::Lock).trail(Trail::Value(fmt::data(l, &cx.state.data))),
+        Row::new(l.pick(texts::page::HYBRID_IMAGES)).icon(BLUE, Icon::Layers),
     ], tools_active);
     out.extend(hits(&tools.rows, &tool_screens.map(Action::Open)));
     y = tools.bottom + t.m.card_gap;
     let target = l.pick(REBOOT_TARGETS[cx.state.reboot].0);
-    let system_screens = [Screen::Wipe, Screen::Advanced, Screen::Settings, Screen::Reboot];
+    let system_screens = [Screen::Advanced, Screen::Settings, Screen::Reboot, Screen::Wipe];
     let system_active = active.and_then(|a| system_screens.iter().position(|&s| s == a));
-    let system = widgets::list_active(&mut c, t, f, y, &[
-        Row::new(l.pick(texts::page::WIPE)).icon(RED, Icon::Wipe),
+    let system = widgets::list_active(&mut c, &compact, f, y, &[
         Row::new(l.pick(texts::page::ADVANCED)).icon(SLATE, Icon::More),
         Row::new(l.pick(texts::page::SETTINGS)).icon(SLATE, Icon::Gear),
         Row::new(l.pick(texts::page::REBOOT)).icon(ORANGE, Icon::Power).trail(Trail::Value(target)),
+        Row::new(l.pick(texts::page::WIPE)).icon(RED, Icon::Wipe),
     ], system_active);
     out.extend(hits(&system.rows, &system_screens.map(Action::Open)));
-    // However little it holds, the page scrolls far enough to fold its bar
-    // away.
-    let height = fitted(t, system.bottom).max(t.m.h + fold.span.ceil() as u32);
-    Frame { back: false, fold: Some(fold), ..Frame::new(t, c.crop_height(height), out, HOME_TITLE, cards_top) }
+    let height = fitted(t, system.bottom);
+    Frame { back: false, ..Frame::new(t, c.crop_height(height), out, HOME_TITLE, cards_top) }
 }
 
 /// What the home page says beside its entry to the systems: the one that
@@ -359,19 +377,6 @@ fn systems_value(cx: &Ctx) -> Option<String> {
             (Some(other), Who::Other) => other.name.clone(),
         }),
         _ => None,
-    }
-}
-
-/// What the modules entry on the home page says beside its name: how many
-/// modules the solution serves, or that the phone has none to serve.
-fn modules_value(cx: &Ctx) -> Option<String> {
-    let l = cx.state.lang;
-    match &cx.state.modules {
-        Some(Err(_)) => Some(l.pick(texts::root_modules::UNREADABLE).into()),
-        Some(Ok(store)) if store.installed.is_none() => Some(l.pick(texts::root_modules::NO_ROOT).into()),
-        Some(Ok(store)) if store.modules.is_empty() => Some(l.pick(texts::root_modules::NONE).into()),
-        Some(Ok(store)) => Some(texts::root_modules::count(l, store.modules.len() as u64)),
-        None => None,
     }
 }
 
@@ -413,11 +418,18 @@ pub fn settings(cx: &Ctx) -> Frame {
         out.push(Hit { rect: r, action: Action::Toggle(Switch::Vibrate) });
     }
     y = widgets::section(&mut c, t, f, vibration.bottom, l.pick(texts::settings::GENERAL));
-    let general = widgets::list(&mut c, t, f, y, &[
-        Row::new(l.pick(texts::page::LANGUAGE)).icon(BLUE, Icon::Globe).trail(Trail::Value(l.name())),
-        Row::new(l.pick(texts::page::TIME_ZONE)).icon(ORANGE, Icon::Clock).trail(Trail::Value(s.zone_name())),
-    ]);
-    out.extend(hits(&general.rows, &[Action::Open(Screen::Language), Action::Open(Screen::TimeZone)]));
+    let mut general_rows = Vec::new();
+    let mut general_opens = Vec::new();
+    if let Some(w) = &s.wlan {
+        general_rows.push(Row::new(l.pick(texts::page::WLAN)).icon(BLUE, Icon::Wlan).trail(Trail::Value(fmt::wlan_value(l, w))));
+        general_opens.push(Action::Open(Screen::Wlan));
+    }
+    general_rows.push(Row::new(l.pick(texts::page::LANGUAGE)).icon(BLUE, Icon::Globe).trail(Trail::Value(l.name())));
+    general_opens.push(Action::Open(Screen::Language));
+    general_rows.push(Row::new(l.pick(texts::page::TIME_ZONE)).icon(ORANGE, Icon::Clock).trail(Trail::Value(s.zone_name())));
+    general_opens.push(Action::Open(Screen::TimeZone));
+    let general = widgets::list(&mut c, t, f, y, &general_rows);
+    out.extend(hits(&general.rows, &general_opens));
     // The screen lock the recovery keeps and the networks it joins by
     // itself can be taken away here, for a phone handed on or a lock about
     // to change: the rows stay, and say so when there is nothing to take
@@ -787,11 +799,13 @@ fn code(cx: &Ctx, mut c: Canvas, user: u32, keys: Keys, checking: bool) -> Frame
     let m = &t.m;
     let x = m.w as f32 / 2.0;
     let mut out = Vec::new();
-    let title = match (keys == Keys::Pattern, user) {
-        (true, 0) => l.pick(texts::decrypt::DRAW_PATTERN).to_string(),
-        (true, user) => texts::decrypt::draw_pattern_of(l, user),
-        (false, 0) => l.pick(texts::decrypt::ENTER_LOCK).to_string(),
-        (false, user) => texts::decrypt::enter_lock_of(l, user),
+    let title = match (keys, user) {
+        (Keys::Pattern, 0) => l.pick(texts::decrypt::DRAW_PATTERN).to_string(),
+        (Keys::Pattern, user) => texts::decrypt::draw_pattern_of(l, user),
+        (Keys::Digits, 0) => l.pick(texts::decrypt::ENTER_PIN).to_string(),
+        (Keys::Digits, user) => texts::decrypt::enter_pin_of(l, user),
+        (Keys::Letters, 0) => l.pick(texts::decrypt::ENTER_LOCK).to_string(),
+        (Keys::Letters, user) => texts::decrypt::enter_lock_of(l, user),
     };
     let held_off = matches!(s.turned_down, Some(TurnedDown::Wait { .. }));
     let takes = !checking && !held_off;
@@ -806,13 +820,6 @@ fn code(cx: &Ctx, mut c: Canvas, user: u32, keys: Keys, checking: bool) -> Frame
     let room = m.w as f32 - m.title_x * 2.0;
     let more = widgets::centred(&mut c, &f.heading, &title, x, m.dp(130.0), m.dp(24.0), m.dp(TITLE_PITCH), t.pal.text, room);
     widgets::centred(&mut c, &f.body, &note, x, m.dp(166.0) + more, m.sub_px, m.sub_pitch, ink, room);
-    // The screen lock typed may be kept, so that the pages come up without
-    // a word typed; it is not kept unless asked for.
-    let remember = Row::new(l.pick(texts::decrypt::REMEMBER))
-        .subtitle(l.pick(texts::decrypt::REMEMBER_NOTE))
-        .trail(Trail::Switch(s.keep_lock));
-    let kept = widgets::list(&mut c, t, f, m.dp(196.0) + more, &[remember]);
-    out.extend(hits(&kept.rows, &[Action::Remember]));
     let mut pattern = None;
     let bottom = match keys {
         Keys::Letters => {
@@ -2408,23 +2415,77 @@ pub fn backup_job(cx: &Ctx) -> Frame {
 }
 
 /// Tools for the experienced.
+/// The phone's boot, recovery and system images: installing, updating,
+/// backing up and switching them, gathered in one place.
+pub fn hybrid_images(cx: &Ctx) -> Frame {
+    let (t, f, i, l) = (cx.t, cx.f, cx.info, cx.state.lang);
+    let mut c = long_page(cx);
+    let mut out = Vec::new();
+    let top = t.m.content_top;
+    let mut facts: Vec<(&str, String)> = Vec::new();
+    if let Some(v) = &i.os_version {
+        facts.push((l.pick(texts::install::CURRENT_SYSTEM), v.clone()));
+    }
+    if let Some(slot) = i.slot {
+        facts.push((l.pick(texts::slot::CURRENT), slot.letter().to_string()));
+    }
+    if let Some(p) = &i.security_patch {
+        facts.push((l.pick(texts::install::SECURITY_PATCH), fmt::patch(l, p)));
+    }
+    let y = if facts.is_empty() {
+        widgets::section_first(&mut c, t, f, top, l.pick(texts::common::ACTIONS))
+    } else {
+        let y = widgets::section_first(&mut c, t, f, top, l.pick(texts::common::THIS_PHONE));
+        let y = widgets::info_card(&mut c, t, f, y, &facts);
+        widgets::section(&mut c, t, f, y, l.pick(texts::common::ACTIONS))
+    };
+    let rows = [
+        Row::new(l.pick(texts::page::INSTALL)).icon(GREEN, Icon::Install),
+        Row::new(l.pick(texts::page::UPDATE)).icon(GREEN, Icon::Layers),
+        Row::new(l.pick(texts::page::BACKUP)).icon(BLUE, Icon::Backup),
+        Row::new(l.pick(texts::page::RESTORE)).icon(PURPLE, Icon::Restore),
+        Row::new(l.pick(texts::slot::TITLE)).icon(ORANGE, Icon::Layers),
+        Row::new(l.pick(texts::page::FILESYSTEMS)).icon(RED, Icon::Mount),
+        Row::new(l.pick(texts::page::MOUNT)).icon(SLATE, Icon::Mount),
+    ];
+    let list = widgets::list(&mut c, t, f, y, &rows);
+    out.extend(hits(
+        &list.rows,
+        &[
+            Action::Open(Screen::Install),
+            Action::Open(Screen::Update),
+            Action::Open(Screen::Backup),
+            Action::Open(Screen::Restore),
+            Action::Open(Screen::Slot),
+            Action::Open(Screen::Filesystems),
+            Action::Open(Screen::Mount),
+        ],
+    ));
+    let bottom = widgets::footnote(&mut c, t, f, list.bottom, l.pick(texts::hybrid_images::NOTE));
+    Frame::new(t, fit(c, t, bottom), out, l.pick(texts::page::HYBRID_IMAGES), top)
+}
+
 pub fn advanced(cx: &Ctx) -> Frame {
     let (t, f, l) = (cx.t, cx.f, cx.state.lang);
     let mut c = page(cx);
     let top = t.m.content_top;
     let tools = widgets::list(&mut c, t, f, top, &[
+        Row::new(l.pick(texts::page::SEARCH)).icon(SLATE, Icon::Search),
         Row::new(l.pick(texts::page::FILES)).icon(BLUE, Icon::Folder),
         Row::new(l.pick(texts::page::TERMINAL)).icon(SLATE, Icon::Terminal),
         Row::new(l.pick(texts::page::RELABEL)).icon(PURPLE, Icon::Shield),
         Row::new(l.pick(texts::page::FILESYSTEMS)).icon(RED, Icon::Mount),
+        Row::new(l.pick(texts::page::MOUNT)).icon(SLATE, Icon::Mount),
         Row::new(l.pick(texts::page::LOGS)).icon(ORANGE, Icon::Log),
         Row::new(l.pick(texts::page::UPDATE)).icon(GREEN, Icon::Layers).trail(Trail::Value(update_value(cx))),
     ]);
     let out = hits(&tools.rows, &[
+        Action::Open(Screen::Search),
         Action::Open(Screen::Files),
         Action::Open(Screen::Terminal),
         Action::Open(Screen::Relabel),
         Action::Open(Screen::Filesystems),
+        Action::Open(Screen::Mount),
         Action::Open(Screen::Logs),
         Action::Open(Screen::Update),
     ]);

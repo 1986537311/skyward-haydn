@@ -52,6 +52,8 @@ pub enum Icon {
     /// Three dots in a circle, as the stock Settings' more settings show
     /// them.
     More,
+    /// A magnifier: a ring and a handle, for finding a feature.
+    Search,
     /// A folder, as the stock Settings shows file transfer.
     Folder,
     /// A page with three lines of text cut out of it.
@@ -292,6 +294,12 @@ const MORE: &[Part] = &[add(Shape::EvenOdd(
      C16.67,14.569 17.13,15.028 17.697,15.028Z",
 ))];
 
+const SEARCH: &[Part] = &[
+    add(Shape::Fill("M12.2,5.2A7,7 0 1 1 12.2,19.2A7,7 0 1 1 12.2,5.2Z")),
+    cut(Shape::Fill("M12.2,7.4A4.8,4.8 0 1 1 12.2,17A4.8,4.8 0 1 1 12.2,7.4Z")),
+    add(Shape::Line("M17.6,17.6L22.4,22.4", 2.4)),
+];
+
 const FOLDER: &[Part] = &[add(Shape::Fill(
     "M24.478,12.406V17.461C24.478,19.421 24.479,20.402 24.097,21.151C23.761,21.809 23.225,22.345 22.567,22.68C21.818,23.062 20.838,23.062 18.878,23.062\
      H9.121C7.162,23.062 6.182,23.062 5.433,22.68C4.774,22.345 4.239,21.809 3.904,21.151C3.522,20.402 3.522,19.422 3.522,17.461V11.982\
@@ -386,6 +394,7 @@ fn outline(icon: Icon) -> (&'static [Part], f32) {
         Icon::Phone => (PHONE, 1.0),
         Icon::Lock => (LOCK, 1.0),
         Icon::More => (MORE, 1.0),
+        Icon::Search => (SEARCH, 1.0),
         Icon::Folder => (FOLDER, FOLDER_SCALE),
         Icon::Log => (LOG, 1.0),
         Icon::Shield => (SHIELD, 1.0),

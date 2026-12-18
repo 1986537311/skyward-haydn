@@ -292,6 +292,9 @@ impl App {
             }
         }
         self.compose_detail(out, f, info, now);
+        if self.screen() == Screen::Splash {
+            return;
+        }
         let t = self.theme();
         self.draw_back_cue(out, &t, now);
         self.compose_shade(out, &t, f);
@@ -491,10 +494,18 @@ impl App {
         if let Some(art) = &frame.hero {
             // The field fills the screen and fades as the page scrolls; the
             // cards scroll over it. The version and the author's line fade
-            // and shrink away first, then the wordmark.
+            // and shrink away first, then the wordmark. The launch screen
+            // has only the wordmark over a field that fills the screen.
+            let splash = screen == Screen::Splash;
             let glow = self.glow.as_ref().expect("the About page keeps its field");
-            let fade = (1.0 - scroll / m.dp(ABOUT_FIELD_DP)).clamp(0.0, 1.0);
-            let top = (widgets::bar_bottom(t) + m.dp(ABOUT_FIELD_DP)) / m.h as f32;
+            let (fade, top) = if splash {
+                (1.0, 1.0)
+            } else {
+                (
+                    (1.0 - scroll / m.dp(ABOUT_FIELD_DP)).clamp(0.0, 1.0),
+                    (widgets::bar_bottom(t) + m.dp(ABOUT_FIELD_DP)) / m.h as f32,
+                )
+            };
             let mut field = glow::sample(glow, out.w as usize, out.h as usize, FIELD_CELL, top, t.pal.bg, fade);
             if rise > 0 {
                 field.rise(rise, t.pal.bg);
@@ -505,12 +516,16 @@ impl App {
             let dither = self.dither.as_mut().expect("dither initialized above");
             glow::paint(out, &field, fade, &glow::Layer { canvas: &frame.canvas, runs: &art.runs, offset: offset as isize }, dither);
             press_row(out);
-            let range = m.dp(ABOUT_LOGO_DP) - widgets::bar_bottom(t);
-            let v = (scroll / range).clamp(0.0, 1.0);
-            art.version.draw_scaled(out, 0.0, 0.0, 1.0 - 0.1 * v, t.hero.version, 1.0 - v);
-            art.author.draw_scaled(out, 0.0, 0.0, 1.0 - 0.1 * v, t.hero.version, 1.0 - v);
-            let l = ((scroll - range) / m.dp(ABOUT_LOGO_FADE_DP)).clamp(0.0, 1.0);
-            glow::ink_wordmark(out, &field, &glow.look().ink, &art.wordmark, 1.0 - 0.1 * l, 1.0 - l, fade, dither);
+            if splash {
+                glow::ink_wordmark(out, &field, &glow.look().ink, &art.wordmark, 1.0, 1.0, 1.0, dither);
+            } else {
+                let range = m.dp(ABOUT_LOGO_DP) - widgets::bar_bottom(t);
+                let v = (scroll / range).clamp(0.0, 1.0);
+                art.version.draw_scaled(out, 0.0, 0.0, 1.0 - 0.1 * v, t.hero.version, 1.0 - v);
+                art.author.draw_scaled(out, 0.0, 0.0, 1.0 - 0.1 * v, t.hero.version, 1.0 - v);
+                let l = ((scroll - range) / m.dp(ABOUT_LOGO_FADE_DP)).clamp(0.0, 1.0);
+                glow::ink_wordmark(out, &field, &glow.look().ink, &art.wordmark, 1.0 - 0.1 * l, 1.0 - l, fade, dither);
+            }
         } else {
             // The page rows on screen above a long list's rows, those rows,
             // and the page colour past the ends; every pixel is written
