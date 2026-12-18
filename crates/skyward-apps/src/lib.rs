@@ -266,6 +266,22 @@ pub fn parse_xml(text: &str) -> BTreeMap<String, PackageXml> {
     found
 }
 
+/// The `<package>` elements of `packages.xml`, which Android 14 keeps as ABX
+/// binary XML (`ABX\0`) and earlier releases keep as text XML. A file in
+/// neither form names no paths.
+pub fn parse_packages(raw: &[u8]) -> BTreeMap<String, PackageXml> {
+    if raw.starts_with(b"ABX\0") {
+        return match android_abx::abx_to_xml(raw) {
+            Ok(text) => parse_xml(&text),
+            Err(_) => BTreeMap::new(),
+        };
+    }
+    match std::str::from_utf8(raw) {
+        Ok(text) => parse_xml(text),
+        Err(_) => BTreeMap::new(),
+    }
+}
+
 /// The installed apps, user apps first and each group by display name, with
 /// the names their manifests give them and the sizes of their code and data.
 ///
@@ -450,7 +466,7 @@ fn inspect(layout: &Layout) -> Result<Inspect> {
             unsafe_: BTreeSet::new(),
         });
     }
-    let xml = fs::read_to_string(&layout.xml).ok().map(|text| parse_xml(&text)).unwrap_or_default();
+    let xml = fs::read(&layout.xml).ok().map(|raw| parse_packages(&raw)).unwrap_or_default();
     let mut xml_dirs: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
     let mut label_roots: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
     let mut outside = BTreeSet::new();
@@ -965,6 +981,22 @@ com.quark.browser 9999 0 /data/user/0/com.quark.browser default 3003 0 1 1 @syst
         assert_eq!(parsed["com.baz"].resource_path.as_deref(), Some("/system/framework/baz.apk"));
         assert!(parse_xml("").is_empty());
         assert!(parse_xml("<packages></packages>").is_empty());
+    }
+
+    #[test]
+    fn packages_xml_is_read_as_text_and_as_abx() {
+        let xml = b"<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<packages>\n  <package name=\"com.foo\" codePath=\"/system/app/Foo/Foo.apk\" />\n</packages>\n";
+        let plain = parse_packages(xml);
+        assert_eq!(plain["com.foo"].code_path.as_deref(), Some("/system/app/Foo/Foo.apk"));
+        // Android 14 writes packages.xml as ABX; the real file can be handed
+        // to this test with SKYWARD_PACKAGES_XML (for example a pulled copy).
+        if let Some(path) = std::env::var_os("SKYWARD_PACKAGES_XML") {
+            let raw = fs::read(path).expect("read the pulled packages.xml");
+            let abx = parse_packages(&raw);
+            assert!(abx.get("com.tencent.mobileqq").is_some_and(|package| package.code_path.is_some()), "ABX packages.xml names code paths");
+        }
+        assert!(parse_packages(b"not xml at all").is_empty());
+        assert!(parse_packages(b"ABX\0").is_empty());
     }
 
     #[test]
