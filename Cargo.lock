@@ -2567,6 +2567,7 @@ version = "0.6.1"
 dependencies = [
  "android-abx",
  "anyhow",
+ "flate2",
  "tempfile",
  "zip 8.6.0",
 ]

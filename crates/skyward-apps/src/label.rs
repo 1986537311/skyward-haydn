@@ -3,17 +3,23 @@
 //! at in `resources.arsc`.
 //!
 //! Only those two entries are read from an APK, each bounded, so a malformed
-//! or enormous package cannot hold the scan. A literal label needs no
-//! resource table; a resource label is looked up by its id (following
-//! references) and the `zh-CN`/`zh-Hans` configuration is preferred, then the
-//! default one, then any other Chinese, then any other configuration. Callers
-//! fall back to the package name when this returns `None`.
+//! or enormous package cannot hold the scan. The zip directory is parsed here
+//! directly — the end record from the file's tail, the central directory, and
+//! the two entries' local headers — so packages with tens of thousands of
+//! entries are read without the cost of indexing all of them. Stored and
+//! deflated entries are read, with ZIP64 directories and entries supported. A
+//! literal label needs no resource table; a resource label is looked up by its
+//! id (following references) and the `zh-CN`/`zh-Hans` configuration is
+//! preferred, then the default one, then any other Chinese, then any other
+//! configuration. Callers fall back to the package name when this returns
+//! `None`.
 
 use std::collections::BTreeSet;
 use std::fs::{self, File};
-use std::io::Read;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use zip::ZipArchive;
+
+use flate2::read::DeflateDecoder;
 
 /// The namespace `android:label` lives in.
 const ANDROID_NS: &str = "http://schemas.android.com/apk/res/android";
@@ -40,6 +46,28 @@ const MAX_LABEL_CHARS: usize = 128;
 /// Bounds on chunk walks and reference chains, for malformed files.
 const MAX_CHUNKS: usize = 200_000;
 const MAX_REFS: usize = 8;
+
+/// The zip entries the label is read from.
+const MANIFEST_ENTRY: &[u8] = b"AndroidManifest.xml";
+const TABLE_ENTRY: &[u8] = b"resources.arsc";
+/// Bounds on an APK's central directory: room for every entry of the largest
+/// packages, and small enough to read whole.
+const MAX_CD_BYTES: u64 = 64 << 20;
+const MAX_CD_ENTRIES: u64 = 500_000;
+/// The tail searched for the end-of-central-directory record: the 22-byte
+/// record and the 64 KiB comment it may carry.
+const EOCD_SEARCH: u64 = (64 << 10) + 22;
+/// Slack allowed between a deflated entry's data and its decompressed size:
+/// incompressible bytes grow a little when deflated.
+const DEFLATE_SLACK: u64 = 64 << 10;
+
+const SIG_LOCAL_FILE: [u8; 4] = *b"PK\x03\x04";
+const SIG_CENTRAL_DIR: [u8; 4] = *b"PK\x01\x02";
+const SIG_EOCD: [u8; 4] = *b"PK\x05\x06";
+const SIG_ZIP64_EOCD: [u8; 4] = *b"PK\x06\x06";
+const SIG_ZIP64_LOCATOR: [u8; 4] = *b"PK\x06\x07";
+/// The id of the ZIP64 extended information extra field.
+const ZIP64_EXTRA: u16 = 0x0001;
 
 /// What `android:label` on the manifest's `<application>` names.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -215,37 +243,317 @@ fn zh_hint(apk: &Path) -> bool {
 
 /// The manifest's `android:label`, as a literal or a resource id.
 fn manifest_spec(apk: &Path) -> Option<LabelSpec> {
-    let mut zip = open(apk)?;
-    let manifest = entry(&mut zip, "AndroidManifest.xml", MAX_MANIFEST)?;
+    let manifest = entry(apk, MANIFEST_ENTRY, MAX_MANIFEST)?;
     manifest_label(&manifest)
 }
 
 /// The APK's `resources.arsc`, bounded.
 fn read_table(apk: &Path) -> Option<Vec<u8>> {
-    let mut zip = open(apk)?;
-    entry(&mut zip, "resources.arsc", MAX_TABLE)
+    entry(apk, TABLE_ENTRY, MAX_TABLE)
 }
 
-fn open(apk: &Path) -> Option<ZipArchive<File>> {
-    let file = File::open(apk).ok()?;
-    ZipArchive::new(file).ok()
+/// One entry of the APK's zip, read whole, no larger than `limit` bytes
+/// decompressed. Everything an untrusted directory claims is checked before
+/// it is used to read or allocate.
+fn entry(apk: &Path, name: &[u8], limit: u64) -> Option<Vec<u8>> {
+    let mut file = File::open(apk).ok()?;
+    let len = file.metadata().ok()?.len();
+    let found = find_entry(&mut file, len, name)?;
+    read_entry(&mut file, len, &found, limit)
 }
 
-/// One entry of the zip, read whole, no larger than `limit` bytes
-/// decompressed. A size the directory claims is not trusted: reading stops
-/// one byte past the limit.
-fn entry(zip: &mut ZipArchive<File>, name: &str, limit: u64) -> Option<Vec<u8>> {
-    let file = zip.by_name(name).ok()?;
-    if file.size() > limit {
+/// One wanted entry, as its central directory record describes it.
+struct ZipEntry {
+    method: u16,
+    flags: u16,
+    compressed: u64,
+    uncompressed: u64,
+    local_header: u64,
+}
+
+/// What the end-of-central-directory record (or its ZIP64 record) says about
+/// the central directory.
+struct End {
+    cd_offset: u64,
+    cd_size: u64,
+    entries: u64,
+    /// Where the directory must end: the ZIP64 record's offset where one is
+    /// used, else the end record's own.
+    archive_end: u64,
+}
+
+/// Reads exactly `buf.len()` bytes at `at`, within the file's length.
+fn read_at(file: &mut File, len: u64, at: u64, buf: &mut [u8]) -> Option<()> {
+    if at.checked_add(buf.len() as u64)? > len {
         return None;
     }
-    let mut data = Vec::with_capacity((file.size() as usize).min(1 << 20));
-    let mut limited = file.take(limit.checked_add(1)?);
-    limited.read_to_end(&mut data).ok()?;
-    if data.len() as u64 > limit {
+    file.seek(SeekFrom::Start(at)).ok()?;
+    file.read_exact(buf).ok()?;
+    Some(())
+}
+
+/// Finds the end-of-central-directory record in the file's last 64 KiB plus
+/// its own 22 bytes, and follows the ZIP64 locator where the directory's
+/// counts or offsets overflow the record's 32-bit fields.
+fn end_of_central_directory(file: &mut File, len: u64) -> Option<End> {
+    if len < 22 {
         return None;
     }
-    Some(data)
+    let tail_len = len.min(EOCD_SEARCH);
+    let tail_at = len - tail_len;
+    let mut tail = Vec::new();
+    tail.try_reserve_exact(tail_len as usize).ok()?;
+    tail.resize(tail_len as usize, 0);
+    read_at(file, len, tail_at, &mut tail)?;
+    // A comment may itself hold the signature; only a record whose comment
+    // length reaches the end of the file is the record.
+    let mut found = None;
+    for i in (0..=tail.len().checked_sub(22)?).rev() {
+        if tail.get(i..i + 4) != Some(SIG_EOCD.as_slice()) {
+            continue;
+        }
+        let comment = usize::from(u16_at(&tail, i + 20)?);
+        if i.checked_add(22)?.checked_add(comment) == Some(tail.len()) {
+            found = Some(i);
+            break;
+        }
+    }
+    let i = found?;
+    let eocd_at = tail_at.checked_add(i as u64)?;
+    let disk = u16_at(&tail, i + 4)?;
+    let cd_disk = u16_at(&tail, i + 6)?;
+    let entries_disk = u16_at(&tail, i + 8)?;
+    let entries = u16_at(&tail, i + 10)?;
+    let cd_size = u32_at(&tail, i + 12)?;
+    let cd_offset = u32_at(&tail, i + 16)?;
+    let zip64 = entries_disk == 0xffff || entries == 0xffff || cd_size == 0xffff_ffff || cd_offset == 0xffff_ffff;
+    if !zip64 {
+        if disk != 0 || cd_disk != 0 || entries_disk != entries {
+            return None;
+        }
+        return Some(End {
+            cd_offset: u64::from(cd_offset),
+            cd_size: u64::from(cd_size),
+            entries: u64::from(entries),
+            archive_end: eocd_at,
+        });
+    }
+    // The ZIP64 record and its locator sit between the directory and this
+    // end record: locator, record, then the record's own fields.
+    let locator_at = eocd_at.checked_sub(20)?;
+    let mut locator = [0u8; 20];
+    read_at(file, len, locator_at, &mut locator)?;
+    if locator[..4] != SIG_ZIP64_LOCATOR {
+        return None;
+    }
+    let locator_disk = u32_at(&locator, 4)?;
+    let zip64_at = u64_at(&locator, 8)?;
+    let disks = u32_at(&locator, 16)?;
+    if locator_disk != 0 || disks > 1 || zip64_at.checked_add(56)? > locator_at {
+        return None;
+    }
+    let mut record = [0u8; 56];
+    read_at(file, len, zip64_at, &mut record)?;
+    if record[..4] != SIG_ZIP64_EOCD {
+        return None;
+    }
+    let record_size = u64_at(&record, 4)?;
+    if record_size < 44 || zip64_at.checked_add(12)?.checked_add(record_size)? > locator_at {
+        return None;
+    }
+    let disk = u32_at(&record, 16)?;
+    let cd_disk = u32_at(&record, 20)?;
+    let entries_disk = u64_at(&record, 24)?;
+    let entries = u64_at(&record, 32)?;
+    let cd_size = u64_at(&record, 40)?;
+    let cd_offset = u64_at(&record, 48)?;
+    if disk != 0 || cd_disk != 0 || entries_disk != entries {
+        return None;
+    }
+    Some(End { cd_offset, cd_size, entries, archive_end: zip64_at })
+}
+
+/// The central directory read whole, bounded by [`MAX_CD_BYTES`], and the
+/// entry count the end record claims.
+fn central_directory(file: &mut File, len: u64) -> Option<(Vec<u8>, u64)> {
+    let end = end_of_central_directory(file, len)?;
+    if end.entries > MAX_CD_ENTRIES || end.cd_size > MAX_CD_BYTES {
+        return None;
+    }
+    let cd_end = end.cd_offset.checked_add(end.cd_size)?;
+    if cd_end > end.archive_end || cd_end > len {
+        return None;
+    }
+    let size = usize::try_from(end.cd_size).ok()?;
+    let mut bytes = Vec::new();
+    bytes.try_reserve_exact(size).ok()?;
+    bytes.resize(size, 0);
+    read_at(file, len, end.cd_offset, &mut bytes)?;
+    Some((bytes, end.entries))
+}
+
+/// The wanted entry's central directory record, or `None` where the archive
+/// does not hold it or its directory is malformed. The directory is walked
+/// from its start, so an entry at the end of a 40,000-entry package is still
+/// found without indexing the others.
+fn find_entry(file: &mut File, len: u64, name: &[u8]) -> Option<ZipEntry> {
+    let (cd, count) = central_directory(file, len)?;
+    let mut at = 0usize;
+    for _ in 0..count {
+        if cd.get(at..)?.len() < 46 || cd.get(at..at + 4) != Some(SIG_CENTRAL_DIR.as_slice()) {
+            return None;
+        }
+        let flags = u16_at(&cd, at + 8)?;
+        let method = u16_at(&cd, at + 10)?;
+        let mut compressed = u64::from(u32_at(&cd, at + 20)?);
+        let mut uncompressed = u64::from(u32_at(&cd, at + 24)?);
+        let name_len = usize::from(u16_at(&cd, at + 28)?);
+        let extra_len = usize::from(u16_at(&cd, at + 30)?);
+        let comment_len = usize::from(u16_at(&cd, at + 32)?);
+        let mut disk = u16_at(&cd, at + 34)?;
+        let mut local_header = u64::from(u32_at(&cd, at + 42)?);
+        let name_start = at.checked_add(46)?;
+        let name_end = name_start.checked_add(name_len)?;
+        let extra_end = name_end.checked_add(extra_len)?;
+        let next = extra_end.checked_add(comment_len)?;
+        if next > cd.len() {
+            return None;
+        }
+        if cd.get(name_start..name_end) == Some(name) {
+            let needs_zip64 = compressed == 0xffff_ffff
+                || uncompressed == 0xffff_ffff
+                || local_header == 0xffff_ffff
+                || disk == 0xffff;
+            if needs_zip64 {
+                // Sizes, then the local header offset, then the disk, each
+                // present only where its 32-bit field overflowed.
+                let mut need = 0usize;
+                if uncompressed == 0xffff_ffff {
+                    need += 8;
+                }
+                if compressed == 0xffff_ffff {
+                    need += 8;
+                }
+                if local_header == 0xffff_ffff {
+                    need += 8;
+                }
+                if disk == 0xffff {
+                    need += 4;
+                }
+                let mut p = name_end;
+                let mut found = false;
+                while p.checked_add(4)? <= extra_end {
+                    let id = u16_at(&cd, p)?;
+                    let size = usize::from(u16_at(&cd, p + 2)?);
+                    let body = p.checked_add(4)?;
+                    let body_end = body.checked_add(size)?;
+                    if body_end > extra_end {
+                        return None;
+                    }
+                    if id == ZIP64_EXTRA {
+                        if size < need {
+                            return None;
+                        }
+                        let mut q = body;
+                        if uncompressed == 0xffff_ffff {
+                            uncompressed = u64_at(&cd, q)?;
+                            q += 8;
+                        }
+                        if compressed == 0xffff_ffff {
+                            compressed = u64_at(&cd, q)?;
+                            q += 8;
+                        }
+                        if local_header == 0xffff_ffff {
+                            local_header = u64_at(&cd, q)?;
+                            q += 8;
+                        }
+                        if disk == 0xffff {
+                            disk = u16::try_from(u32_at(&cd, q)?).ok()?;
+                        }
+                        found = true;
+                        break;
+                    }
+                    p = body_end;
+                }
+                if !found {
+                    return None;
+                }
+            }
+            if disk != 0 || compressed == 0xffff_ffff || uncompressed == 0xffff_ffff || local_header == 0xffff_ffff {
+                return None;
+            }
+            return Some(ZipEntry { method, flags, compressed, uncompressed, local_header });
+        }
+        at = next;
+    }
+    None
+}
+
+/// Reads one entry's data: its local header gives the name and extra lengths
+/// that place the data; the central directory gives the sizes. Stored entries
+/// are copied whole, deflated ones decoded up to the declared size, and an
+/// entry whose data does not decode to exactly that size is refused.
+fn read_entry(file: &mut File, len: u64, entry: &ZipEntry, limit: u64) -> Option<Vec<u8>> {
+    // Encrypted entries are not read; only stored and deflated data is.
+    if entry.flags & 0x0001 != 0 || entry.uncompressed > limit {
+        return None;
+    }
+    let compressed_cap = match entry.method {
+        0 => limit,
+        8 => limit.checked_add(limit / 8)?.checked_add(DEFLATE_SLACK)?,
+        _ => return None,
+    };
+    if entry.compressed > compressed_cap || entry.local_header.checked_add(30)? > len {
+        return None;
+    }
+    let mut local = [0u8; 30];
+    read_at(file, len, entry.local_header, &mut local)?;
+    if local[..4] != SIG_LOCAL_FILE {
+        return None;
+    }
+    let name_len = u64::from(u16::from_le_bytes([local[26], local[27]]));
+    let extra_len = u64::from(u16::from_le_bytes([local[28], local[29]]));
+    let data_at = entry.local_header.checked_add(30)?.checked_add(name_len)?.checked_add(extra_len)?;
+    let data_end = data_at.checked_add(entry.compressed)?;
+    if data_end > len {
+        return None;
+    }
+    match entry.method {
+        0 => {
+            if entry.compressed != entry.uncompressed {
+                return None;
+            }
+            let size = usize::try_from(entry.uncompressed).ok()?;
+            let mut data = Vec::new();
+            data.try_reserve_exact(size).ok()?;
+            data.resize(size, 0);
+            read_at(file, len, data_at, &mut data)?;
+            Some(data)
+        }
+        8 => {
+            let size = usize::try_from(entry.compressed).ok()?;
+            let mut compressed = Vec::new();
+            compressed.try_reserve_exact(size).ok()?;
+            compressed.resize(size, 0);
+            read_at(file, len, data_at, &mut compressed)?;
+            // Never trust the declared size for the buffer: decode at most
+            // one byte past it and require an exact match.
+            let mut data = Vec::with_capacity(usize::try_from(entry.uncompressed).ok()?.min(1 << 20));
+            let mut decoder = DeflateDecoder::new(compressed.as_slice()).take(entry.uncompressed.checked_add(1)?);
+            decoder.read_to_end(&mut data).ok()?;
+            if data.len() as u64 != entry.uncompressed {
+                return None;
+            }
+            Some(data)
+        }
+        _ => None,
+    }
+}
+
+/// A 64-bit little-endian integer at `at`.
+fn u64_at(data: &[u8], at: usize) -> Option<u64> {
+    let bytes = data.get(at..at.checked_add(8)?)?;
+    Some(u64::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7]]))
 }
 
 /// A chunk header, checked to lie within `data`.
@@ -825,6 +1133,9 @@ fn clean_label(raw: &str) -> Option<String> {
 mod tests {
     use super::*;
     use std::io::{Cursor, Write};
+    use std::time::Instant;
+    use flate2::Compression;
+    use flate2::write::DeflateEncoder;
     use zip::write::SimpleFileOptions;
     use zip::{CompressionMethod, ZipWriter};
 
@@ -1121,6 +1432,141 @@ mod tests {
         path
     }
 
+    // --- Zips written byte by byte: long comments, many entries, ZIP64 ---
+
+    /// A zip whose directory and entries are written directly, for shapes the
+    /// zip crate's writer does not make: a 64 KiB comment, tens of thousands
+    /// of entries, or ZIP64 records and extended sizes and offsets.
+    fn raw_zip(entries: &[(String, Vec<u8>, u16)], comment: &[u8], zip64: bool) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut central = Vec::new();
+        for (name, data, method) in entries {
+            let compressed: Vec<u8> = match method {
+                0 => data.clone(),
+                8 => {
+                    let mut encoder = DeflateEncoder::new(Vec::new(), Compression::fast());
+                    encoder.write_all(data).unwrap();
+                    encoder.finish().unwrap()
+                }
+                other => panic!("unexpected method {other}"),
+            };
+            let name_bytes = name.as_bytes();
+            let local_at = out.len() as u64;
+            out.extend_from_slice(b"PK\x03\x04");
+            out.extend_from_slice(&20u16.to_le_bytes()); // version needed
+            out.extend_from_slice(&0u16.to_le_bytes()); // flags
+            out.extend_from_slice(&method.to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes()); // time
+            out.extend_from_slice(&0u16.to_le_bytes()); // date
+            out.extend_from_slice(&0u32.to_le_bytes()); // crc (not checked)
+            out.extend_from_slice(&(compressed.len() as u32).to_le_bytes());
+            out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            out.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes()); // extra
+            out.extend_from_slice(name_bytes);
+            out.extend_from_slice(&compressed);
+
+            let mut extra = Vec::new();
+            if zip64 {
+                // Sizes and the local header offset move to the ZIP64 extra.
+                extra.extend_from_slice(&ZIP64_EXTRA.to_le_bytes());
+                extra.extend_from_slice(&24u16.to_le_bytes());
+                extra.extend_from_slice(&(data.len() as u64).to_le_bytes());
+                extra.extend_from_slice(&(compressed.len() as u64).to_le_bytes());
+                extra.extend_from_slice(&local_at.to_le_bytes());
+            }
+            central.extend_from_slice(b"PK\x01\x02");
+            central.extend_from_slice(&45u16.to_le_bytes()); // made by
+            central.extend_from_slice(&45u16.to_le_bytes()); // needed
+            central.extend_from_slice(&0u16.to_le_bytes()); // flags
+            central.extend_from_slice(&method.to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes()); // time
+            central.extend_from_slice(&0u16.to_le_bytes()); // date
+            central.extend_from_slice(&0u32.to_le_bytes()); // crc
+            let (csize, usize) = if zip64 {
+                (0xffff_ffffu32, 0xffff_ffffu32)
+            } else {
+                (compressed.len() as u32, data.len() as u32)
+            };
+            central.extend_from_slice(&csize.to_le_bytes());
+            central.extend_from_slice(&usize.to_le_bytes());
+            central.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
+            central.extend_from_slice(&(extra.len() as u16).to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes()); // comment
+            central.extend_from_slice(&0u16.to_le_bytes()); // disk
+            central.extend_from_slice(&0u16.to_le_bytes()); // internal attrs
+            central.extend_from_slice(&0u32.to_le_bytes()); // external attrs
+            central.extend_from_slice(&(if zip64 { 0xffff_ffffu32 } else { local_at as u32 }).to_le_bytes());
+            central.extend_from_slice(name_bytes);
+            central.extend_from_slice(&extra);
+        }
+        let cd_at = out.len() as u64;
+        let cd_size = central.len() as u64;
+        out.extend_from_slice(&central);
+        let count = entries.len();
+        if zip64 {
+            let z64_at = out.len() as u64;
+            out.extend_from_slice(b"PK\x06\x06");
+            out.extend_from_slice(&44u64.to_le_bytes()); // record size after this field
+            out.extend_from_slice(&45u16.to_le_bytes()); // made by
+            out.extend_from_slice(&45u16.to_le_bytes()); // needed
+            out.extend_from_slice(&0u32.to_le_bytes()); // disk
+            out.extend_from_slice(&0u32.to_le_bytes()); // directory disk
+            out.extend_from_slice(&(count as u64).to_le_bytes());
+            out.extend_from_slice(&(count as u64).to_le_bytes());
+            out.extend_from_slice(&cd_size.to_le_bytes());
+            out.extend_from_slice(&cd_at.to_le_bytes());
+            out.extend_from_slice(b"PK\x06\x07");
+            out.extend_from_slice(&0u32.to_le_bytes()); // disk
+            out.extend_from_slice(&z64_at.to_le_bytes());
+            out.extend_from_slice(&1u32.to_le_bytes()); // disks
+            out.extend_from_slice(b"PK\x05\x06");
+            out.extend_from_slice(&0u16.to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes());
+            out.extend_from_slice(&0xffffu16.to_le_bytes()); // entries overflow
+            out.extend_from_slice(&0xffffu16.to_le_bytes());
+            out.extend_from_slice(&0xffff_ffffu32.to_le_bytes()); // size overflow
+            out.extend_from_slice(&0xffff_ffffu32.to_le_bytes()); // offset overflow
+            out.extend_from_slice(&(comment.len() as u16).to_le_bytes());
+        } else {
+            out.extend_from_slice(b"PK\x05\x06");
+            out.extend_from_slice(&0u16.to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes());
+            out.extend_from_slice(&(count as u16).to_le_bytes());
+            out.extend_from_slice(&(count as u16).to_le_bytes());
+            out.extend_from_slice(&(cd_size as u32).to_le_bytes());
+            out.extend_from_slice(&(cd_at as u32).to_le_bytes());
+            out.extend_from_slice(&(comment.len() as u16).to_le_bytes());
+        }
+        out.extend_from_slice(comment);
+        out
+    }
+
+    /// The offset of the central directory record naming `name`.
+    fn cd_entry_at(zip: &[u8], name: &str) -> usize {
+        for at in 0..zip.len().saturating_sub(46) {
+            if zip.get(at..at + 4) == Some(SIG_CENTRAL_DIR.as_slice()) {
+                let name_len = usize::from(u16_at(zip, at + 28).unwrap());
+                if zip.get(at + 46..at + 46 + name_len) == Some(name.as_bytes()) {
+                    return at;
+                }
+            }
+        }
+        panic!("no central directory record for {name}");
+    }
+
+    fn write_raw(dir: &Path, bytes: &[u8]) -> PathBuf {
+        fs::create_dir_all(dir).unwrap();
+        let path = dir.join("base.apk");
+        fs::write(&path, bytes).unwrap();
+        path
+    }
+
+    fn resolve_raw(dir: &Path, bytes: &[u8]) -> Option<String> {
+        write_raw(dir, bytes);
+        resolve("com.example", &[dir.to_path_buf()], &[])
+    }
+
     // --- Reading manifests and resource tables ---
 
     #[test]
@@ -1362,6 +1808,161 @@ mod tests {
         let huge = vec![0u8; MAX_MANIFEST as usize + 1];
         write_apk(dir.path(), "base.apk", &huge, None);
         assert_eq!(resolve("com.huge", &[dir.path().to_path_buf()], &[]), None);
+    }
+
+    #[test]
+    fn raw_zips_read_stored_and_deflated_entries_and_a_long_comment() {
+        let dir = tempfile::tempdir().unwrap();
+        let arsc = one_table(
+            &["Default", "中文"],
+            9,
+            &[
+                (0, config("", "", ""), vec![Value::Full(0x03, 0)]),
+                (0, config("zh", "CN", ""), vec![Value::Full(0x03, 1)]),
+            ],
+        );
+        let reference = manifest(ManifestLabel::Reference(rid(9, 0)), false, true);
+
+        // A stored manifest and a deflated table.
+        let bytes = raw_zip(
+            &[
+                ("AndroidManifest.xml".to_string(), reference.clone(), 0),
+                ("resources.arsc".to_string(), arsc.clone(), 8),
+            ],
+            &[],
+            false,
+        );
+        assert_eq!(resolve_raw(dir.path(), &bytes), Some("中文".into()));
+
+        // A deflated manifest and a stored table, with a 64 KiB comment that
+        // holds a decoy end record signature.
+        let mut comment = vec![b'x'; 1024];
+        comment.extend_from_slice(b"PK\x05\x06");
+        comment.extend_from_slice(&[0u8; 16]);
+        comment.resize(64 * 1024 - 1, b'x');
+        let bytes = raw_zip(
+            &[
+                ("AndroidManifest.xml".to_string(), reference, 8),
+                ("resources.arsc".to_string(), arsc, 0),
+            ],
+            &comment,
+            false,
+        );
+        assert_eq!(resolve_raw(dir.path(), &bytes), Some("中文".into()));
+    }
+
+    #[test]
+    fn a_zip_with_many_entries_is_scanned_to_the_end() {
+        let dir = tempfile::tempdir().unwrap();
+        let manifest = manifest(ManifestLabel::Reference(rid(9, 0)), false, true);
+        let arsc = one_table(&["QQ"], 9, &[(0, config("", "", ""), vec![Value::Full(0x03, 0)])]);
+        let mut entries = Vec::with_capacity(40_002);
+        entries.push(("AndroidManifest.xml".to_string(), manifest, 8));
+        for i in 0..40_000 {
+            entries.push((format!("assets/filler_{i:05}.bin"), vec![(i % 251) as u8; 16], 0));
+        }
+        entries.push(("resources.arsc".to_string(), arsc, 0));
+        let bytes = raw_zip(&entries, &[], false);
+        assert_eq!(resolve_raw(dir.path(), &bytes), Some("QQ".into()));
+    }
+
+    #[test]
+    fn a_zip64_archive_reads_its_directory_and_extended_sizes() {
+        let dir = tempfile::tempdir().unwrap();
+        let manifest = manifest(ManifestLabel::Reference(rid(9, 0)), false, true);
+        let arsc = one_table(&["ZIP64 应用"], 9, &[(0, config("zh", "CN", ""), vec![Value::Full(0x03, 0)])]);
+        let bytes = raw_zip(
+            &[
+                ("AndroidManifest.xml".to_string(), manifest, 8),
+                ("resources.arsc".to_string(), arsc, 0),
+            ],
+            &[],
+            true,
+        );
+        assert_eq!(resolve_raw(dir.path(), &bytes), Some("ZIP64 应用".into()));
+    }
+
+    #[test]
+    fn malformed_raw_zips_are_refused_without_allocating_from_their_claims() {
+        let dir = tempfile::tempdir().unwrap();
+        let manifest = manifest(ManifestLabel::Literal("App"), false, true);
+        let arsc = one_table(&["App"], 9, &[(0, config("", "", ""), vec![Value::Full(0x03, 0)])]);
+        let good = raw_zip(
+            &[
+                ("AndroidManifest.xml".to_string(), manifest.clone(), 8),
+                ("resources.arsc".to_string(), arsc, 0),
+            ],
+            &[],
+            false,
+        );
+        assert_eq!(resolve_raw(dir.path(), &good), Some("App".into()));
+
+        // A directory claiming an enormous compressed size, decompressed size
+        // or offset is refused before anything is allocated for it.
+        let entry = cd_entry_at(&good, "AndroidManifest.xml");
+        for (field, what) in [(20, "compressed size"), (24, "uncompressed size"), (42, "local header offset")] {
+            let mut bad = good.clone();
+            bad[entry + field..entry + field + 4].copy_from_slice(&0xffff_fff0u32.to_le_bytes());
+            assert_eq!(resolve_raw(dir.path(), &bad), None, "{what}");
+        }
+        // An unsupported method, an encrypted entry and a bad local header.
+        let mut bad = good.clone();
+        bad[entry + 10..entry + 12].copy_from_slice(&99u16.to_le_bytes());
+        assert_eq!(resolve_raw(dir.path(), &bad), None, "method");
+        let mut bad = good.clone();
+        bad[entry + 8..entry + 10].copy_from_slice(&1u16.to_le_bytes());
+        assert_eq!(resolve_raw(dir.path(), &bad), None, "encrypted");
+        let local_at = usize::try_from(u32_at(&good, entry + 42).unwrap()).unwrap();
+        let mut bad = good.clone();
+        bad[local_at..local_at + 4].copy_from_slice(b"XXXX");
+        assert_eq!(resolve_raw(dir.path(), &bad), None, "local signature");
+        // Corrupt deflate data is refused rather than read past its size.
+        let name_len = usize::from(u16_at(&good, local_at + 26).unwrap());
+        let extra_len = usize::from(u16_at(&good, local_at + 28).unwrap());
+        let data_at = local_at + 30 + name_len + extra_len;
+        let mut bad = good.clone();
+        bad[data_at..data_at + 16].fill(0xff);
+        assert_eq!(resolve_raw(dir.path(), &bad), None, "deflate data");
+        // Truncation, a directory offset past the end, and an overflow claim
+        // without a ZIP64 locator are refused.
+        assert_eq!(resolve_raw(dir.path(), &good[..good.len() - 5]), None, "truncated");
+        let eocd_at = good.len() - 22;
+        let mut bad = good.clone();
+        bad[eocd_at + 16..eocd_at + 20].copy_from_slice(&(good.len() as u32).to_le_bytes());
+        assert_eq!(resolve_raw(dir.path(), &bad), None, "directory offset");
+        let mut bad = good.clone();
+        bad[eocd_at + 8..eocd_at + 10].copy_from_slice(&0xffffu16.to_le_bytes());
+        assert_eq!(resolve_raw(dir.path(), &bad), None, "ZIP64 without a locator");
+        // A ZIP64 directory claiming more entries or bytes than the limits is
+        // refused before allocation.
+        let zip64 = raw_zip(&[("AndroidManifest.xml".to_string(), manifest, 8)], &[], true);
+        let z64_at = zip64.len() - 22 - 20 - 56;
+        let mut bad = zip64.clone();
+        bad[z64_at + 24..z64_at + 40].fill(0);
+        bad[z64_at + 24..z64_at + 32].copy_from_slice(&1_000_000u64.to_le_bytes());
+        bad[z64_at + 32..z64_at + 40].copy_from_slice(&1_000_000u64.to_le_bytes());
+        assert_eq!(resolve_raw(dir.path(), &bad), None, "entry count");
+        let mut bad = zip64.clone();
+        bad[z64_at + 40..z64_at + 48].copy_from_slice(&(MAX_CD_BYTES + 1).to_le_bytes());
+        assert_eq!(resolve_raw(dir.path(), &bad), None, "directory size");
+        let mut bad = zip64;
+        bad[z64_at + 56..z64_at + 60].copy_from_slice(b"XXXX"); // locator signature
+        assert_eq!(resolve_raw(dir.path(), &bad), None, "locator signature");
+    }
+
+    /// The QQ base APK that the zip crate misread is read quickly and names
+    /// itself when its path is supplied: `SKYWARD_QQ_APK=/path/to/base.apk`.
+    #[test]
+    fn qq_base_apk_resolves_its_label_when_available() {
+        let Some(apk) = std::env::var_os("SKYWARD_QQ_APK") else { return };
+        let apk = PathBuf::from(apk);
+        let size = fs::metadata(&apk).map(|meta| meta.len()).unwrap_or(0);
+        let started = Instant::now();
+        let label = resolve("com.tencent.mobileqq", &[], &[apk]);
+        let elapsed = started.elapsed();
+        eprintln!("QQ base.apk ({size} bytes): label {label:?} in {:.3}s", elapsed.as_secs_f64());
+        assert_eq!(label.as_deref(), Some("QQ"));
+        assert!(elapsed.as_secs() < 10, "label resolution took {elapsed:?}");
     }
 
     // --- Scan: names, ordering and system labels ---
