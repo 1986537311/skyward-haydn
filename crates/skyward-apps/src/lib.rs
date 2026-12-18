@@ -16,6 +16,8 @@ use anyhow::{Context, Result, anyhow, bail, ensure};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Where the recovery finds installed apps and their files.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -254,26 +256,54 @@ pub fn parse_xml(text: &str) -> BTreeMap<String, PackageXml> {
 
 /// The installed apps, user apps first and each group by package name, with
 /// the sizes of their code and data.
+///
+/// Walking every app's data on a phone with hundreds of packages takes a
+/// while on one thread; the walk is shared out over the cores the phone has,
+/// so the pages open promptly. The result is in package order whatever the
+/// threads finish in.
 pub fn scan(layout: &Layout) -> Result<Vec<App>> {
     let found = inspect(layout)?;
-    let mut apps = Vec::with_capacity(found.listed.len());
-    for (package, listed) in &found.listed {
-        let code_dirs = found.code.get(package).cloned().unwrap_or_default();
-        let code_size = sum_sizes(&code_dirs)?;
-        let (internal, external) = data_dirs(layout, package, false)?;
-        let data_size = sum_sizes(&internal)?;
-        let external_size = sum_sizes(&external)?;
-        apps.push(App {
-            package: package.clone(),
-            uid: listed.uid,
-            system: listed.system() || found.outside.contains(package),
-            installer: listed.source.clone(),
-            data_dir: listed.data_dir.clone(),
-            code_dirs,
-            code_size,
-            data_size,
-            external_size,
-        });
+    let items: Vec<(&String, &Listed, Vec<PathBuf>)> = found
+        .listed
+        .iter()
+        .map(|(package, listed)| (package, listed, found.code.get(package).cloned().unwrap_or_default()))
+        .collect();
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1).clamp(1, 8);
+    let next = AtomicUsize::new(0);
+    let results: Mutex<Vec<(usize, Result<App>)>> = Mutex::new(Vec::with_capacity(items.len()));
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    let Some((package, listed, code_dirs)) = items.get(i) else { break };
+                    let app = (|| -> Result<App> {
+                        let code_size = sum_sizes(code_dirs)?;
+                        let (internal, external) = data_dirs(layout, package, false)?;
+                        let data_size = sum_sizes(&internal)?;
+                        let external_size = sum_sizes(&external)?;
+                        Ok(App {
+                            package: (*package).clone(),
+                            uid: listed.uid,
+                            system: listed.system() || found.outside.contains(*package),
+                            installer: listed.source.clone(),
+                            data_dir: listed.data_dir.clone(),
+                            code_dirs: code_dirs.clone(),
+                            code_size,
+                            data_size,
+                            external_size,
+                        })
+                    })();
+                    results.lock().expect("the sizes are gathered").push((i, app));
+                }
+            });
+        }
+    });
+    let mut gathered = results.into_inner().expect("the sizes are gathered");
+    gathered.sort_by_key(|(i, _)| *i);
+    let mut apps = Vec::with_capacity(gathered.len());
+    for (_, app) in gathered {
+        apps.push(app?);
     }
     apps.sort_by(|a, b| (a.system, &a.package).cmp(&(b.system, &b.package)));
     Ok(apps)
