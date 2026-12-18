@@ -24,6 +24,7 @@ use crate::term::{self, Term, TermKey};
 use crate::texts;
 use crate::theme::Theme;
 use crate::widgets::{self, Bar, Bolt, Cap, Layer, WlanMark};
+use skyward_apps::App as InstalledApp;
 use skyward_info::DeviceInfo;
 use skyward_install::{Candidate as FlashCandidate, Event, ImageKind, Outcome, Place as FlashPlace, Reflash, Refusal, Stage, Target as FlashTarget};
 use skyward_net::download::{Failure, Progress};
@@ -39,6 +40,7 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 mod act;
+mod apps;
 mod backup;
 mod brightness;
 mod decrypt;
@@ -72,6 +74,7 @@ mod update;
 mod wipe;
 mod wlan;
 
+pub use apps::*;
 pub use backup::*;
 pub use brightness::*;
 pub use decrypt::*;
@@ -150,6 +153,12 @@ pub enum Screen {
     Modules,
     /// Installing a module from a zip: what it will do, and how it goes.
     ModuleInstall,
+    /// The applications installed on the data partition, with the room their
+    /// code and data take.
+    Apps,
+    /// One installed app: what it is and takes, and clearing its data or
+    /// uninstalling it behind a swipe.
+    AppInfo,
     /// Giving the data partition's files the SELinux labels the installed
     /// system's rules give them: what it does and a swipe to start, then
     /// how far it has come and how it ended.
@@ -275,6 +284,11 @@ pub enum Confirm {
     DisableModules,
     /// Install the module from the zip the modules page holds.
     InstallModule,
+    /// Clear the data of the app the detail page shows, keeping the app.
+    ClearAppData,
+    /// Uninstall the user app the detail page shows, with its code and all of
+    /// its data.
+    UninstallApp,
 }
 
 /// What a control does when touched.
@@ -312,6 +326,13 @@ pub enum Action {
     ModuleScript,
     /// Stop installing the module from the zip.
     StopModuleInstall,
+    /// Open the page of the app at this place in the list.
+    OpenApp(usize),
+    /// Ask to clear the data of the app the detail page shows, or to uninstall
+    /// it; a swipe then confirms.
+    AskApp(AppAsk),
+    /// Look for the installed apps again, after reading them did not work.
+    RefreshApps,
     /// Keep the screen lock typed now for the starts to come, or stop
     /// keeping one.
     Remember,
@@ -766,6 +787,15 @@ pub enum Effect {
     InstallModule { place: Place, path: String, script: bool },
     /// Stop installing the module under way, leaving nothing of it behind.
     StopModuleInstall,
+    /// Read the installed apps and their sizes, telling them with
+    /// [`App::set_apps`].
+    ReadApps,
+    /// Clear the data of the app `package`, keeping the app and its code,
+    /// telling how it went with [`App::app_job_ended`] or [`App::app_failed`].
+    ClearAppData { package: String },
+    /// Uninstall the user app `package` with its code and all of its data,
+    /// telling how it went as [`Effect::ClearAppData`] does.
+    UninstallApp { package: String },
     /// Take the screen lock that was kept away: it opened nothing, and the
     /// page asks for it again.
     ForgetSecret,

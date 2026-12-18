@@ -21,6 +21,15 @@ impl App {
                     self.open(Screen::Decrypt);
                     return self.arrive_at(Screen::Decrypt);
                 }
+                // The apps and what they keep under user 0 are read from the
+                // data partition once its user's files are open; while they
+                // are closed, the page that opens them stands in, and the
+                // apps open once it has.
+                if s == Screen::Apps && !self.state.apps_reachable() {
+                    self.state.decrypt_after = Some(Screen::Apps);
+                    self.open(Screen::Decrypt);
+                    return self.arrive_at(Screen::Decrypt);
+                }
                 // Opened by its own row, the partition's page opens the
                 // partition and nothing else.
                 if s == Screen::Decrypt {
@@ -192,6 +201,45 @@ impl App {
                     self.refresh();
                     return vec![Effect::StopModuleInstall];
                 }
+            }
+            Action::OpenApp(i) => {
+                let Some(app) = self.state.app_at(i) else { return Vec::new() };
+                self.state.app = Some(app.package.clone());
+                self.state.app_ask = None;
+                self.state.app_job = None;
+                self.open(Screen::AppInfo);
+            }
+            // Clearing data and uninstalling need user 0's own files: while
+            // they are closed the partition's page opens them, and the app's
+            // page comes back once they are open.
+            Action::AskApp(_) if !self.state.apps_reachable() => {
+                self.state.decrypt_after = Some(Screen::AppInfo);
+                self.open(Screen::Decrypt);
+                return self.arrive_at(Screen::Decrypt);
+            }
+            Action::AskApp(ask) => {
+                let Some(app) = self.state.app_chosen() else { return Vec::new() };
+                let allowed = match ask {
+                    AppAsk::Clear => true,
+                    AppAsk::Uninstall => app.uninstallable(),
+                };
+                // While the list is read or work is under way the page shows
+                // no actions; a swipe that slipped through does nothing.
+                if !allowed || self.state.apps_reading || self.state.app_busy() || self.state.app_ask == Some(ask) {
+                    return Vec::new();
+                }
+                self.state.app_ask = Some(ask);
+                self.state.app_job = None;
+                self.state.confirm = 0.0;
+                self.refresh();
+            }
+            Action::RefreshApps => {
+                if self.state.apps_reading {
+                    return Vec::new();
+                }
+                self.state.apps_reading = true;
+                self.refresh();
+                return vec![Effect::ReadApps];
             }
             Action::RebootTarget(i) => {
                 self.state.reboot = i;
@@ -1111,6 +1159,36 @@ impl App {
                     self.module_install_started();
                 }
             }
+            // The app's data goes, the app and its code stay; the page follows
+            // the work and shows how it ended. Only the swipe the page asked
+            // for does anything: one slipped through unasked does not.
+            Confirm::ClearAppData if self.state.app_ask == Some(AppAsk::Clear) => {
+                if self.state.app_actions_open()
+                    && let Some(app) = self.state.app_chosen()
+                {
+                    let package = app.package.clone();
+                    self.state.app_ask = None;
+                    self.state.app_job = Some(AppJob { package: package.clone(), action: AppAsk::Clear, outcome: None });
+                    self.state.confirm = 0.0;
+                    self.refresh();
+                    fx.push(Effect::ClearAppData { package });
+                }
+            }
+            // Only a user app is uninstalled: the page offers no swipe for a
+            // system one, and one that slipped through does nothing.
+            Confirm::UninstallApp if self.state.app_ask == Some(AppAsk::Uninstall) => {
+                if self.state.app_actions_open()
+                    && let Some(app) = self.state.app_chosen().filter(|app| app.uninstallable())
+                {
+                    let package = app.package.clone();
+                    self.state.app_ask = None;
+                    self.state.app_job = Some(AppJob { package: package.clone(), action: AppAsk::Uninstall, outcome: None });
+                    self.state.confirm = 0.0;
+                    self.refresh();
+                    fx.push(Effect::UninstallApp { package });
+                }
+            }
+            Confirm::ClearAppData | Confirm::UninstallApp => {}
         }
         fx
     }

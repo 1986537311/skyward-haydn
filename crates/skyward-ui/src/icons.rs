@@ -67,6 +67,8 @@ pub enum Icon {
     Systems,
     /// A chip: its body, a pin out of each side, and the core in it.
     Module,
+    /// Four rounded squares in a grid, as an app drawer shows the apps.
+    Apps,
 }
 
 /// The stock icons' box: every outline here is laid out in it.
@@ -367,6 +369,15 @@ const MODULE: &[Part] = &[
     add(Shape::Line("M19.7,16.2H22.6", 1.5)),
 ];
 
+/// Four rounded squares in a grid, as an app drawer shows the apps on a
+/// phone.
+const APPS: &[Part] = &[
+    add(Shape::Fill("M8.4,6.7H10.8C11.739,6.7 12.5,7.461 12.5,8.4V10.8C12.5,11.739 11.739,12.5 10.8,12.5H8.4C7.461,12.5 6.7,11.739 6.7,10.8V8.4C6.7,7.461 7.461,6.7 8.4,6.7Z")),
+    add(Shape::Fill("M17.2,6.7H19.6C20.539,6.7 21.3,7.461 21.3,8.4V10.8C21.3,11.739 20.539,12.5 19.6,12.5H17.2C16.261,12.5 15.5,11.739 15.5,10.8V8.4C15.5,7.461 16.261,6.7 17.2,6.7Z")),
+    add(Shape::Fill("M8.4,15.5H10.8C11.739,15.5 12.5,16.261 12.5,17.2V19.6C12.5,20.539 11.739,21.3 10.8,21.3H8.4C7.461,21.3 6.7,20.539 6.7,19.6V17.2C6.7,16.261 7.461,15.5 8.4,15.5Z")),
+    add(Shape::Fill("M17.2,15.5H19.6C20.539,15.5 21.3,16.261 21.3,17.2V19.6C21.3,20.539 20.539,21.3 19.6,21.3H17.2C16.261,21.3 15.5,20.539 15.5,19.6V17.2C15.5,16.261 16.261,15.5 17.2,15.5Z")),
+];
+
 /// What `icon`'s glyph is drawn from, and at what share of its size.
 fn outline(icon: Icon) -> (&'static [Part], f32) {
     match icon {
@@ -393,6 +404,7 @@ fn outline(icon: Icon) -> (&'static [Part], f32) {
         Icon::Battery => (BATTERY, 1.0),
         Icon::Systems => (SYSTEMS, 1.0),
         Icon::Module => (MODULE, 1.0),
+        Icon::Apps => (APPS, 1.0),
     }
 }
 
@@ -522,7 +534,7 @@ fn path(d: &str) -> tiny_skia::Path {
 mod tests {
     use super::*;
 
-    const ALL: [Icon; 23] = [
+    const ALL: [Icon; 24] = [
         Icon::Install,
         Icon::Backup,
         Icon::Restore,
@@ -546,6 +558,7 @@ mod tests {
         Icon::Battery,
         Icon::Systems,
         Icon::Module,
+        Icon::Apps,
     ];
 
     /// Pixels a unit of the box takes in these tests.

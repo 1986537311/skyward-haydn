@@ -1,3 +1,4 @@
+use crate::apps;
 use crate::backup;
 use crate::decrypt::{self, Decryptor};
 use crate::filework;
@@ -39,7 +40,7 @@ use skyward_sys::sleep::{Sleeper, Slept};
 use skyward_sys::uevent;
 use skyward_systems::Who;
 use skyward_ui::app::{
-    App, Asked, BackupAt, BackupEnd, BackupEntry, BackupRefusal, ClashChoice, Data, DownloadEnd, Effect, EraseStop, FileKind, FileOp,
+    App, AppEnd, Asked, BackupAt, BackupEnd, BackupEntry, BackupRefusal, ClashChoice, Data, DownloadEnd, Effect, EraseStop, FileKind, FileOp,
     FileRow, FileTask, FolderRefused, FsAction, FsRow, Have, Held, ItemEnd, ItemState, JobEnd, Keep, Keys, LeftOut, LeftOutWhy, Log, LogSources,
     Missing, MountFailure, NotUnlocked, Part, PartKind, PartStop, Place, RenameRefused, Screen, Shot, SkywardEnd, SkywardStage, Target,
     Touch, UsbDrive, UsbLink, Wipe, DATA_OPENING, DATA_PARTITION, DOWNLOADS, INSTALL_UNFINISHED, USB_DRIVE, VIRTUAL_SD,
@@ -1314,6 +1315,15 @@ fn module_end(end: modules::End) -> JobEnd {
     }
 }
 
+/// How clearing an app's data or uninstalling it ended, as the pages tell it.
+fn app_end(end: apps::End) -> AppEnd {
+    match end {
+        apps::End::Cleared { freed } => AppEnd::Cleared { freed },
+        apps::End::Uninstalled { freed, .. } => AppEnd::Uninstalled { freed },
+        apps::End::Failed(why) => AppEnd::Failed(why),
+    }
+}
+
 /// Run the pages. What `request`, read from misc, asks for decides the
 /// first of them; asking for nothing, they start at `start`. `programs`
 /// are the phone's own that the recovery keeps running: the
@@ -1438,6 +1448,13 @@ struct Pages<'a> {
     relabeler: Option<filework::Worker>,
     /// Installing a module from a zip, until it has ended.
     module_installer: Option<modules::Worker>,
+    /// Reading the installed apps, clearing one's data or uninstalling it,
+    /// until the task has ended.
+    apps_worker: Option<apps::Worker>,
+    /// Packages uninstalled in this start: `packages.list` still names them
+    /// until the package manager reconciles its records on the next start, so
+    /// the list leaves them out meanwhile.
+    uninstalled: BTreeSet<String>,
     /// Backing up or restoring under way.
     backuper: Option<backup::Worker>,
     /// An update's merge followed: one the recovery found under way, which
@@ -1756,6 +1773,8 @@ impl<'a> Pages<'a> {
             worker: None,
             relabeler: None,
             module_installer: None,
+            apps_worker: None,
+            uninstalled: BTreeSet::new(),
             backuper: None,
             merger: None,
             systems_worker,
@@ -1975,6 +1994,7 @@ impl<'a> Pages<'a> {
         self.relabel_told(now);
         self.parts_told(now)?;
         self.modules_told(now)?;
+        self.apps_told(now)?;
         self.backup_told(now);
         self.merge_told(now)?;
         self.systems_told(now)?;
@@ -2192,6 +2212,9 @@ impl<'a> Pages<'a> {
         if let Some(m) = &self.module_installer {
             fds.push(m.fd());
         }
+        if let Some(a) = &self.apps_worker {
+            fds.push(a.fd());
+        }
         fds.push(self.readings.fd());
         wait(&fds, timeout)
     }
@@ -2212,6 +2235,7 @@ impl<'a> Pages<'a> {
             || self.decryptor.is_some()
             || self.part_worker.is_some()
             || self.module_installer.is_some()
+            || self.apps_worker.is_some()
             || self.checker.is_some()
             || self.downloader.is_some()
             || self.skyward_checker.is_some()
@@ -2459,6 +2483,53 @@ impl Pages<'_> {
             self.app.module_install_ended(module_end(end), now);
             self.app.set_modules(modules::read());
         }
+        Ok(())
+    }
+
+    /// What the apps page's work told: the installed apps with their sizes,
+    /// or how a change to an app ended. Ended, the list is read again for the
+    /// room a clear freed or the app an uninstall took away.
+    fn apps_told(&mut self, now: u64) -> Result<()> {
+        let told = self.apps_worker.as_ref().map(apps::Worker::events).unwrap_or_default();
+        let (mut read, mut ended) = (None, None);
+        for event in told {
+            match event {
+                apps::Event::Read(apps) => read = Some(apps),
+                apps::Event::Ended(end) => ended = Some(end),
+            }
+        }
+        if let Some(mut apps) = read {
+            self.apps_worker = None;
+            if let Ok(list) = &mut apps {
+                // The package manager still lists what was uninstalled until
+                // the next start; a package that has its code again was
+                // reinstalled, and is listed.
+                list.retain(|app| !self.uninstalled.contains(&app.package) || !app.code_dirs.is_empty());
+            }
+            self.app.set_apps(apps);
+        }
+        if let Some(end) = ended {
+            self.apps_worker = None;
+            if let apps::End::Uninstalled { package, .. } = &end {
+                self.uninstalled.insert(package.clone());
+            }
+            self.app.app_job_ended(app_end(end), now);
+            // The page follows the change with the sizes and the list as
+            // they now stand.
+            self.read_apps()?;
+        }
+        Ok(())
+    }
+
+    /// Start reading the installed apps, unless work on them is under way
+    /// already: the page then shows the list it has and reads it again as it
+    /// arrives.
+    fn read_apps(&mut self) -> Result<()> {
+        if self.apps_worker.is_some() {
+            return Ok(());
+        }
+        self.apps_worker = Some(apps::Worker::start(apps::Task::Read)?);
+        self.app.apps_read_started();
         Ok(())
     }
 
@@ -3194,6 +3265,25 @@ impl Pages<'_> {
                 self.module_installer = Some(modules::Worker::start(modules::Task::Install { path: zip, script })?);
             }
             Effect::StopModuleInstall => self.module_installer.as_ref().context("no module is being installed")?.stop(),
+            // The installed apps, and one app's data or the app itself, are
+            // handled on a thread of its own; the pages follow its events. A
+            // task that cannot start because another is under way is told to
+            // the page, which offers no other action meanwhile.
+            Effect::ReadApps => self.read_apps()?,
+            Effect::ClearAppData { package } => {
+                if self.apps_worker.is_some() {
+                    self.app.app_failed("another task on the apps is under way", now);
+                } else {
+                    self.apps_worker = Some(apps::Worker::start(apps::Task::Clear { package })?);
+                }
+            }
+            Effect::UninstallApp { package } => {
+                if self.apps_worker.is_some() {
+                    self.app.app_failed("another task on the apps is under way", now);
+                } else {
+                    self.apps_worker = Some(apps::Worker::start(apps::Task::Uninstall { package })?);
+                }
+            }
             Effect::Backup { parts, place, compress, verify, name, note } => self.back_up(parts, place, compress, verify, (name, note), now)?,
             Effect::Restore { place, name, parts } => self.restore(place, &name, parts, now)?,
             Effect::FindBackups { storage, usb, virtual_sd } => find_backups(&mut self.app, storage, usb, virtual_sd, now),

@@ -240,8 +240,21 @@ pub struct State {
     pub choosing: Wanted,
     /// Installing a module from a zip under way, or how that last ended.
     pub module_job: Option<ModuleJob>,
+    /// The apps installed on the data partition, as the runtime last read
+    /// them, or why it could not; none until it has.
+    pub apps: Option<Result<Vec<InstalledApp>, String>>,
+    /// A read of the installed apps is under way.
+    pub apps_reading: bool,
+    /// The package whose page is open.
+    pub app: Option<String>,
+    /// The action asked of the app whose page is open, waiting for the swipe.
+    pub app_ask: Option<AppAsk>,
+    /// Clearing the app's data or uninstalling it under way, or how that last
+    /// ended.
+    pub app_job: Option<AppJob>,
     /// The page asked for while the data partition was closed, which opens
-    /// once the partition has: the modules page, which is read from it.
+    /// once the partition has: the modules or apps page, which is read from
+    /// it, or the page of one app.
     pub decrypt_after: Option<Screen>,
     /// Whether the page that opens the partition has been put in front of
     /// the home page as the recovery came up.
@@ -390,6 +403,11 @@ impl Default for State {
             modules: None,
             choosing: Wanted::Package,
             module_job: None,
+            apps: None,
+            apps_reading: false,
+            app: None,
+            app_ask: None,
+            app_job: None,
             decrypt_after: None,
             decrypt_prompted: false,
             keep_lock: false,

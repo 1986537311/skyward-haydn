@@ -36,6 +36,7 @@ httparse = "1.10.1"
 [target.'cfg(target_os = "android")'.dependencies]
 evdev = "0.13.2"
 hex = { workspace = true }
+skyward-apps = { path = "../skyward-apps" }
 skyward-backup = { path = "../skyward-backup" }
 skyward-binder = { path = "../skyward-binder" }
 skyward-crypto = { path = "../skyward-crypto" }

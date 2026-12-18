@@ -14,6 +14,7 @@ pub(super) fn sidebar_section(screen: Screen, of_restore: bool) -> Option<Screen
         Screen::Install | Screen::Choose(_) | Screen::Installing => Some(Screen::Install),
         Screen::Backup => Some(Screen::Backup),
         Screen::Modules | Screen::ModuleInstall => Some(Screen::Modules),
+        Screen::Apps | Screen::AppInfo => Some(Screen::Apps),
         Screen::BackupJob | Screen::BackupName => Some(if of_restore { Screen::Restore } else { Screen::Backup }),
         Screen::Restore | Screen::RestoreBackup => Some(Screen::Restore),
         Screen::Mount => Some(Screen::Mount),
@@ -1007,8 +1008,17 @@ mod tests {
         app.tick(3000);
         let tb_scroll = app.split.as_ref().unwrap().scroll;
 
-        // Stepping past the bottom of Sidebar crosses into Detail, and VolumeUp crosses back.
-        press(&mut app, Key::VolumeDown, 3100);
+        // Stepping past the bottom of Sidebar crosses into Detail, and VolumeUp
+        // crosses back. The home page is a row taller than the sidebar's
+        // screen, so a press or two scrolls the rest of it before the light
+        // crosses.
+        for _ in 0..6 {
+            press(&mut app, Key::VolumeDown, 3100);
+            if app.focus_pane() == Pane::Detail {
+                break;
+            }
+        }
+        app.tick(3100);
         assert_eq!(app.focus_pane(), Pane::Detail);
         assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Specs))));
         assert!(app.light_on(Pane::Sidebar, tb_scroll).is_none());
