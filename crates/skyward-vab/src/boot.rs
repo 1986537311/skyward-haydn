@@ -6,7 +6,9 @@
 //! A phone has one of two kinds of boot control: the newer kind, registered
 //! with the service directory, or the older kind, a hardware service. The
 //! newer kind is taken where the phone describes one, as Android's own
-//! update_engine takes it.
+//! update_engine takes it. The older kind may be version 1.0, 1.1 or 1.2;
+//! only 1.2 can be asked which slot starts next, so on 1.0 and 1.1 that is
+//! read from the A/B metadata the bootloader keeps in `/misc`.
 
 use crate::{BootSlots, MergeStatus, Slot};
 use anyhow::{bail, Context, Result};
@@ -14,6 +16,7 @@ use skyward_binder::driver::{Binder, Handle};
 use skyward_binder::hidl::{self, Answer, Message};
 use skyward_binder::parcel::{Parcel, Reader};
 use skyward_binder::{service, status};
+use std::io::{Read, Seek, SeekFrom};
 
 /// The newer kind, as it registers with the service directory.
 pub const SERVICE: &str = "android.hardware.boot.IBootControl/default";
@@ -27,6 +30,9 @@ const FIRST: &str = "android.hardware.boot@1.0::IBootControl";
 /// The version that tells the bootloader where an update stands.
 const MERGE: &str = "android.hardware.boot@1.1::IBootControl";
 const INSTANCE: &str = "default";
+const V10: u8 = 10;
+const V11: u8 = 11;
+const V12: u8 = 12;
 
 /// The methods, numbered as the newer kind numbers them.
 const GET_ACTIVE: u32 = 1;
@@ -52,7 +58,9 @@ const YES: i32 = 1;
 /// The phone's boot control, as this program talks to it.
 pub enum BootControl<'a> {
     Newer(Handle<'a>),
-    Older(Handle<'a>),
+    /// An older HIDL service, with the interface version (10, 11 or 12) it
+    /// was found under.
+    Older { handle: Handle<'a>, version: u8 },
 }
 
 /// The slot the bootloader starts next, as the running boot control tells
@@ -101,21 +109,26 @@ impl<'a> BootControl<'a> {
             let control = service::find(binder, SERVICE)?.with_context(|| not_running(SERVICE))?;
             return Ok(BootControl::Newer(control));
         }
-        let control = hidl::find(hardware, HARDWARE_SERVICE, INSTANCE)?.with_context(|| not_running(HARDWARE_SERVICE))?;
-        Ok(BootControl::Older(control))
+        for (version, name) in [(V12, HARDWARE_SERVICE), (V11, MERGE), (V10, FIRST)] {
+            if let Some(handle) = hidl::find(hardware, name, INSTANCE)? {
+                return Ok(BootControl::Older { handle, version });
+            }
+        }
+        bail!("{}", not_running(HARDWARE_SERVICE))
     }
 
     /// The slot the bootloader starts next.
     pub fn active(&self) -> Result<Slot> {
-        let number = match self {
-            BootControl::Newer(c) => newer(c, GET_ACTIVE, |_| {}, |r| r.i32()),
-            BootControl::Older(c) => older(c, HARDWARE_SERVICE, ACTIVE, |_| {}, |r| r.i32()),
-        }
-        .context("ask which slot starts next")?;
-        match number {
-            0 => Ok(Slot::A),
-            1 => Ok(Slot::B),
-            other => bail!("the boot control says slot {other} starts next"),
+        match self {
+            BootControl::Newer(c) => {
+                let number = newer(c, GET_ACTIVE, |_| {}, |r| r.i32()).context("ask which slot starts next")?;
+                slot_from_number(number)
+            }
+            BootControl::Older { handle, version } if *version >= V12 => {
+                let number = older(handle, HARDWARE_SERVICE, ACTIVE, |_| {}, |r| r.i32()).context("ask which slot starts next")?;
+                slot_from_number(number)
+            }
+            BootControl::Older { handle, .. } => active_of_older(handle),
         }
     }
 
@@ -133,14 +146,14 @@ impl<'a> BootControl<'a> {
     fn bootable(&self, slot: Slot) -> Result<bool> {
         match self {
             BootControl::Newer(c) => newer(c, IS_BOOTABLE, |p| p.i32(slot.number() as i32), |r| r.bool()),
-            BootControl::Older(c) => older(c, FIRST, BOOTABLE, |m| m.u32(slot.number()), answered),
+            BootControl::Older { handle, .. } => older(handle, FIRST, BOOTABLE, |m| m.u32(slot.number()), answered),
         }
     }
 
     fn successful(&self, slot: Slot) -> Result<bool> {
         match self {
             BootControl::Newer(c) => newer(c, IS_SUCCESSFUL, |p| p.i32(slot.number() as i32), |r| r.bool()),
-            BootControl::Older(c) => older(c, FIRST, SUCCESSFUL, |m| m.u32(slot.number()), answered),
+            BootControl::Older { handle, .. } => older(handle, FIRST, SUCCESSFUL, |m| m.u32(slot.number()), answered),
         }
     }
 
@@ -148,7 +161,8 @@ impl<'a> BootControl<'a> {
     pub fn merge_status(&self) -> Result<MergeStatus> {
         let said = match self {
             BootControl::Newer(c) => newer(c, GET_MERGE_STATUS, |_| {}, |r| r.i32()),
-            BootControl::Older(c) => older(c, MERGE, MERGE_STATUS, |_| {}, |r| r.i32()),
+            BootControl::Older { handle, version } if *version >= V11 => older(handle, MERGE, MERGE_STATUS, |_| {}, |r| r.i32()),
+            BootControl::Older { .. } => bail!("this boot control does not say where an update stands"),
         }
         .context("ask where an update stands")?;
         Ok(match said {
@@ -166,7 +180,8 @@ impl<'a> BootControl<'a> {
         let what = || format!("tell the bootloader an update stands at {status:?}");
         let done = match self {
             BootControl::Newer(c) => newer(c, SET_SNAPSHOT_MERGE_STATUS, |p| p.i32(status as i32), |_| Ok(true)),
-            BootControl::Older(c) => older(c, MERGE, SET_MERGE_STATUS, |m| m.u32(status as u32), |r| r.bool()),
+            BootControl::Older { handle, version } if *version >= V11 => older(handle, MERGE, SET_MERGE_STATUS, |m| m.u32(status as u32), |r| r.bool()),
+            BootControl::Older { .. } => bail!("this boot control does not set where an update stands"),
         }
         .with_context(what)?;
         if !done {
@@ -181,10 +196,10 @@ impl<'a> BootControl<'a> {
         let what = || format!("have slot {} start next", slot.letter());
         match self {
             BootControl::Newer(c) => newer(c, SET_ACTIVE_SLOT, |p| p.i32(slot.number() as i32), |_| Ok(())).with_context(what),
-            BootControl::Older(c) => {
+            BootControl::Older { handle, .. } => {
                 // The answer is whether it worked, and why not in text it
                 // points at.
-                let why = older(c, FIRST, SET_ACTIVE, |m| m.u32(slot.number()), |r| {
+                let why = older(handle, FIRST, SET_ACTIVE, |m| m.u32(slot.number()), |r| {
                     let done = r.pointed()?;
                     if done.first().is_some_and(|&b| b != 0) {
                         return Ok(None);
@@ -200,6 +215,48 @@ impl<'a> BootControl<'a> {
             }
         }
     }
+}
+
+/// Turn a slot number the newer kind answers with into a slot.
+fn slot_from_number(number: i32) -> Result<Slot> {
+    match number {
+        0 => Ok(Slot::A),
+        1 => Ok(Slot::B),
+        other => bail!("the boot control says slot {other} starts next"),
+    }
+}
+
+/// Which slot starts next when the older HIDL interface cannot be asked
+/// directly (versions 1.0 and 1.1). Qualcomm's boot control marks it in the
+/// GPT entries; AOSP's default writes priorities to `/misc`. Wake the
+/// service with a harmless read first so its block is loaded, then read
+/// whichever metadata the phone keeps. If neither can be read, the running
+/// slot is the safe answer.
+fn active_of_older(handle: &Handle) -> Result<Slot> {
+    let current = crate::current_slot()?.context("the phone is not an A/B phone")?;
+    // Every older boot control serves the 1.0 interface. `isSlotBootable`
+    // is a read and makes the service initialize its metadata.
+    let _ = older(handle, FIRST, BOOTABLE, |m| m.u32(0), answered);
+    if let Some(next) = read_next_slot(current) {
+        return Ok(next);
+    }
+    // Some implementations initialize the block on the merge-status path.
+    let _ = older(handle, MERGE, MERGE_STATUS, |_| {}, |r| r.i32());
+    Ok(read_next_slot(current).unwrap_or(current))
+}
+
+/// Read the bootloader's A/B metadata and say which slot it starts next.
+/// Qualcomm's boot control keeps the active flag in the GPT entries of
+/// boot_a and boot_b; AOSP's default keeps slot priorities in `/misc`.
+fn read_next_slot(current: Slot) -> Option<Slot> {
+    if let Some(slot) = crate::bootmeta::read_gpt_active() {
+        return Some(slot);
+    }
+    let mut misc = std::fs::File::open(crate::bootmeta::MISC).ok()?;
+    misc.seek(SeekFrom::Start(crate::bootmeta::OFFSET)).ok()?;
+    let mut bytes = [0u8; crate::bootmeta::SIZE];
+    misc.read_exact(&mut bytes).ok()?;
+    crate::bootmeta::active(&bytes, current)
 }
 
 /// Whether what the older kind was asked holds of a slot.
