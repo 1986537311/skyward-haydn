@@ -2504,6 +2504,7 @@ version = "0.6.1"
 dependencies = [
  "anyhow",
  "tempfile",
+ "zip 8.6.0",
 ]
 
 [[package]]

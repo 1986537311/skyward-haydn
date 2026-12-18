@@ -2928,7 +2928,8 @@ pub fn apps(cx: &Ctx) -> Frame {
 /// One installed app: what it is and how much room it takes, then the two
 /// things the page can do to it — clearing its data, and uninstalling a user
 /// app — each behind a swipe. Work under way, or how it ended, shows in place
-/// of the actions.
+/// of the actions. The page is headed by the app's own name; its package name
+/// stays a fact under it.
 pub fn app_info(cx: &Ctx) -> Frame {
     let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
     let mut c = long_page(cx);
@@ -2955,6 +2956,8 @@ pub fn app_info(cx: &Ctx) -> Frame {
         }
         return Frame::new(t, fit(c, t, y), out, title, top);
     };
+    // The app's own name, or its package name where its APK named none.
+    let title = app.display_name().to_string();
     let mut facts: Vec<(&str, String)> = vec![
         (l.pick(texts::apps::PACKAGE), app.package.clone()),
         (l.pick(texts::apps::KIND), l.pick(if app.system { texts::apps::KIND_SYSTEM } else { texts::apps::KIND_USER }).to_string()),
