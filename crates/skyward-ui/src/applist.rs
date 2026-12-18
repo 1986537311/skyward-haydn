@@ -52,7 +52,7 @@ fn name_width(t: &Theme) -> f32 {
 }
 
 /// The list's rows for `apps`, the first starting at `top`, each touched to
-/// open the app's own page; a row grows by a line for a package name on two.
+/// open the app's own page; a row grows by a line for a display name on two.
 pub fn rows(t: &Theme, f: &Fonts, apps: &[App], top: f32) -> Rows {
     let m = &t.m;
     let w = name_width(t);
@@ -60,17 +60,18 @@ pub fn rows(t: &Theme, f: &Fonts, apps: &[App], top: f32) -> Rows {
     let mut edges = Vec::with_capacity(apps.len() + 1);
     edges.push(y);
     for app in apps {
-        let lines = files::name_lines(&f.heading, m.dp(NAME_DP), &app.package, w).len();
+        let lines = files::name_lines(&f.heading, m.dp(NAME_DP), app.display_name(), w).len();
         y += (m.dp(ROW_DP) + m.dp(NAME_LINE_DP) * (lines - 1) as f32).round();
         edges.push(y);
     }
     Rows { edges, action: Some(Action::OpenApp) }
 }
 
-/// App `app`'s row over the whole of `c`, sized for it: its tile, its package
-/// name on up to two lines, the line under it saying whether it is a user or
-/// a system app and its uid, the room it takes at the right and a chevron for
-/// the page it opens.
+/// App `app`'s row over the whole of `c`, sized for it: its tile, its display
+/// name on up to two lines (its own label, or its package name where the APK
+/// named none), the line under it saying whether it is a user or a system app
+/// and its uid, the room it takes at the right and a chevron for the page it
+/// opens.
 pub fn row(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang, app: &App) {
     let m = &t.m;
     c.clear(t.pal.bg);
@@ -80,7 +81,7 @@ pub fn row(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang, app: &App) {
     let color = if app.system { SLATE } else { PURPLE };
     icons::tile(c, t, ix, iy, color, Icon::Apps);
     let (x, w) = (text_x(t), name_width(t));
-    let lines = files::name_lines(&f.heading, m.dp(NAME_DP), &app.package, w);
+    let lines = files::name_lines(&f.heading, m.dp(NAME_DP), app.display_name(), w);
     for (k, line) in lines.iter().enumerate() {
         c.text_top(&f.heading, line, x, m.dp(NAME_TOP_DP + NAME_LINE_DP * k as f32), m.dp(NAME_DP), t.pal.text, None);
     }

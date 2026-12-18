@@ -9,6 +9,9 @@ workspace = true
 
 [dependencies]
 anyhow = { workspace = true }
+# APKs are zips: the manifest and resource table are read out of them.
+# Pure Rust, already in the workspace's lock through the installer's crates.
+zip = { version = "8.6.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
 tempfile = "3.27.0"

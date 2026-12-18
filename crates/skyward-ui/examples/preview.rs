@@ -55,8 +55,9 @@ fn info() -> DeviceInfo {
 }
 
 fn sample_apps() -> Vec<InstalledApp> {
-    let app = |package: &str, uid: u32, system: bool, code: u64, data: u64, external: u64| InstalledApp {
+    let app = |package: &str, label: &str, uid: u32, system: bool, code: u64, data: u64, external: u64| InstalledApp {
         package: package.into(),
+        label: Some(label.into()),
         uid,
         system,
         installer: if system { "@system".into() } else { "com.xiaomi.market".into() },
@@ -67,11 +68,11 @@ fn sample_apps() -> Vec<InstalledApp> {
         external_size: external,
     };
     vec![
-        app("com.tencent.mm", 10298, false, 689_000_000, 3_421_000_000, 82_000_000),
-        app("com.quark.browser", 10299, false, 412_000_000, 286_000_000, 0),
-        app("com.example.notes", 10300, false, 18_000_000, 2_400_000, 0),
-        app("com.miui.securitycenter", 1000, true, 96_000_000, 14_000_000, 0),
-        app("com.android.settings", 1000, true, 42_000_000, 3_000_000, 0),
+        app("com.tencent.mm", "微信", 10298, false, 689_000_000, 3_421_000_000, 82_000_000),
+        app("com.quark.browser", "夸克", 10299, false, 412_000_000, 286_000_000, 0),
+        app("com.example.notes", "笔记", 10300, false, 18_000_000, 2_400_000, 0),
+        app("com.miui.securitycenter", "手机管家", 1000, true, 96_000_000, 14_000_000, 0),
+        app("com.android.settings", "设置", 1000, true, 42_000_000, 3_000_000, 0),
     ]
 }
 

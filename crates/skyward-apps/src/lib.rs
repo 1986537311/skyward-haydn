@@ -1,8 +1,9 @@
 //! Installed Android applications as the data partition keeps them: what is
-//! installed, how much room its code and data take, and the two things the
-//! apps page does to them — clearing an app's data and uninstalling a user
-//! app. Everything works from the paths in a [`Layout`], so the tests run on
-//! temporary directories and never touch a phone's `/data`.
+//! installed, what its manifest calls itself, how much room its code and data
+//! take, and the two things the apps page does to them — clearing an app's
+//! data and uninstalling a user app. Everything works from the paths in a
+//! [`Layout`], so the tests run on temporary directories and never touch a
+//! phone's `/data`.
 //!
 //! Both changes are careful with the app directory: they never follow a
 //! symlink, they only touch directories they have checked to be where an app's
@@ -18,6 +19,8 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+
+mod label;
 
 /// Where the recovery finds installed apps and their files.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -62,6 +65,9 @@ impl Layout {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct App {
     pub package: String,
+    /// The name the app's manifest gives itself, where its APK could be read;
+    /// the package name stands in where none was read.
+    pub label: Option<String>,
     pub uid: u32,
     /// A system app: listed as coming from the system image, running as a
     /// system uid, or keeping its code outside the app directory.
@@ -85,6 +91,12 @@ pub struct App {
 }
 
 impl App {
+    /// The name the list and the app's page show: its own `android:label`,
+    /// or the package name where its APK named none.
+    pub fn display_name(&self) -> &str {
+        self.label.as_deref().unwrap_or(&self.package)
+    }
+
     /// Everything the app takes, as the list shows it.
     pub fn total_size(&self) -> u64 {
         self.code_size.saturating_add(self.data_size).saturating_add(self.external_size)
@@ -254,19 +266,26 @@ pub fn parse_xml(text: &str) -> BTreeMap<String, PackageXml> {
     found
 }
 
-/// The installed apps, user apps first and each group by package name, with
-/// the sizes of their code and data.
+/// The installed apps, user apps first and each group by display name, with
+/// the names their manifests give them and the sizes of their code and data.
 ///
-/// Walking every app's data on a phone with hundreds of packages takes a
-/// while on one thread; the walk is shared out over the cores the phone has,
-/// so the pages open promptly. The result is in package order whatever the
-/// threads finish in.
+/// Walking every app's data and reading its manifest on a phone with hundreds
+/// of packages takes a while on one thread; the work is shared out over the
+/// cores the phone has, so the pages open promptly. The result is in display
+/// name order whatever the threads finish in.
 pub fn scan(layout: &Layout) -> Result<Vec<App>> {
     let found = inspect(layout)?;
-    let items: Vec<(&String, &Listed, Vec<PathBuf>)> = found
+    let items: Vec<(&String, &Listed, Vec<PathBuf>, Vec<PathBuf>)> = found
         .listed
         .iter()
-        .map(|(package, listed)| (package, listed, found.code.get(package).cloned().unwrap_or_default()))
+        .map(|(package, listed)| {
+            (
+                package,
+                listed,
+                found.code.get(package).cloned().unwrap_or_default(),
+                found.label_roots.get(package).cloned().unwrap_or_default(),
+            )
+        })
         .collect();
     let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1).clamp(1, 8);
     let next = AtomicUsize::new(0);
@@ -276,14 +295,18 @@ pub fn scan(layout: &Layout) -> Result<Vec<App>> {
             scope.spawn(|| {
                 loop {
                     let i = next.fetch_add(1, Ordering::Relaxed);
-                    let Some((package, listed, code_dirs)) = items.get(i) else { break };
+                    let Some((package, listed, code_dirs, label_roots)) = items.get(i) else { break };
                     let app = (|| -> Result<App> {
                         let code_size = sum_sizes(code_dirs)?;
                         let (internal, external) = data_dirs(layout, package, false)?;
                         let data_size = sum_sizes(&internal)?;
                         let external_size = sum_sizes(&external)?;
+                        // A label that cannot be read is no reason to leave
+                        // the app out: its package name stands in.
+                        let label = label::resolve(package.as_str(), code_dirs, label_roots);
                         Ok(App {
                             package: (*package).clone(),
+                            label,
                             uid: listed.uid,
                             system: listed.system() || found.outside.contains(*package),
                             installer: listed.source.clone(),
@@ -305,7 +328,7 @@ pub fn scan(layout: &Layout) -> Result<Vec<App>> {
     for (_, app) in gathered {
         apps.push(app?);
     }
-    apps.sort_by(|a, b| (a.system, &a.package).cmp(&(b.system, &b.package)));
+    apps.sort_by_cached_key(|app| (app.system, app.display_name().to_lowercase(), app.package.clone()));
     Ok(apps)
 }
 
@@ -394,6 +417,9 @@ struct Inspect {
     listed: BTreeMap<String, Listed>,
     /// Code directories that are safe to sum and to remove, by package.
     code: BTreeMap<String, Vec<PathBuf>>,
+    /// Read-only APK files or folders that may hold an app's label, from
+    /// `packages.xml`: system apps keep theirs outside the app directory.
+    label_roots: BTreeMap<String, Vec<PathBuf>>,
     /// Packages whose `packages.xml` code is not under the app directory.
     outside: BTreeSet<String>,
     /// Packages whose code directories are unexpected: a symlink, a path that
@@ -402,14 +428,31 @@ struct Inspect {
     unsafe_: BTreeSet<String>,
 }
 
+/// How many read-only label sources one app is looked for in.
+const MAX_LABEL_ROOTS: usize = 8;
+
+fn remember_label_root(roots: &mut BTreeMap<String, Vec<PathBuf>>, package: &str, path: PathBuf) {
+    let list = roots.entry(package.to_string()).or_default();
+    if list.len() < MAX_LABEL_ROOTS && !list.contains(&path) {
+        list.push(path);
+    }
+}
+
 fn inspect(layout: &Layout) -> Result<Inspect> {
     let text = fs::read_to_string(&layout.list).with_context(|| format!("read {}", layout.list.display()))?;
     let listed: BTreeMap<String, Listed> = parse_list(&text).into_iter().map(|listed| (listed.package.clone(), listed)).collect();
     if listed.is_empty() {
-        return Ok(Inspect { listed, code: BTreeMap::new(), outside: BTreeSet::new(), unsafe_: BTreeSet::new() });
+        return Ok(Inspect {
+            listed,
+            code: BTreeMap::new(),
+            label_roots: BTreeMap::new(),
+            outside: BTreeSet::new(),
+            unsafe_: BTreeSet::new(),
+        });
     }
     let xml = fs::read_to_string(&layout.xml).ok().map(|text| parse_xml(&text)).unwrap_or_default();
     let mut xml_dirs: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
+    let mut label_roots: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
     let mut outside = BTreeSet::new();
     let mut unsafe_: BTreeSet<String> = BTreeSet::new();
     for (package, entry) in &xml {
@@ -426,6 +469,14 @@ fn inspect(layout: &Layout) -> Result<Inspect> {
             }
             if under(&layout.app_root, &path).is_none() {
                 saw_outside = true;
+                // A system app's folder or APK is read only for its label;
+                // a path that is not there names nothing.
+                if let Ok(meta) = fs::symlink_metadata(&path)
+                    && !meta.file_type().is_symlink()
+                    && (meta.is_dir() || (meta.is_file() && path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("apk"))))
+                {
+                    remember_label_root(&mut label_roots, package, path);
+                }
                 continue;
             }
             let meta = match fs::symlink_metadata(&path) {
@@ -484,7 +535,7 @@ fn inspect(layout: &Layout) -> Result<Inspect> {
         dirs.sort();
         dirs.dedup();
     }
-    Ok(Inspect { listed, code, outside, unsafe_ })
+    Ok(Inspect { listed, code, label_roots, outside, unsafe_ })
 }
 
 /// The code directories directly under the app directory and under the

@@ -162,6 +162,7 @@ mod tests {
     fn installed(package: &str, uid: u32, system: bool, code: u64, data: u64, external: u64) -> InstalledApp {
         InstalledApp {
             package: package.into(),
+            label: None,
             uid,
             system,
             installer: if system { "@system".into() } else { "com.xiaomi.market".into() },
@@ -173,8 +174,16 @@ mod tests {
         }
     }
 
+    fn labelled(package: &str, label: &str, uid: u32, system: bool, code: u64, data: u64, external: u64) -> InstalledApp {
+        InstalledApp { label: Some(label.into()), ..installed(package, uid, system, code, data, external) }
+    }
+
     fn two() -> Vec<InstalledApp> {
         vec![installed("com.user.app", 10298, false, 1000, 2000, 300), installed("com.sys.app", 1000, true, 40, 50, 0)]
+    }
+
+    fn named() -> Vec<InstalledApp> {
+        vec![labelled("com.user.app", "User App", 10298, false, 1000, 2000, 300), labelled("com.sys.app", "System App", 1000, true, 40, 50, 0)]
     }
 
     /// The apps page, the data partition open and its list read.
@@ -258,6 +267,53 @@ mod tests {
         assert!(acts.contains(&Action::AskApp(AppAsk::Clear)), "clearing data is offered: {acts:?}");
         assert!(acts.contains(&Action::AskApp(AppAsk::Uninstall)), "a user app can be uninstalled: {acts:?}");
         assert!(fr.hits.iter().all(|h| !matches!(h.action, Action::Confirm(_))), "no swipe shows before an action is asked");
+    }
+
+    #[test]
+    fn an_apps_own_name_is_its_row_title_and_detail_header_with_its_package_kept_as_a_fact() {
+        let (f, i) = (fonts(), info());
+        let mut app = App::new(Screen::Home, W, H, PPD);
+        app.state.data = Data::Open;
+        app.refresh();
+        tap(&mut app, &f, &i, Action::Open(Screen::Apps));
+        app.set_apps(Ok(named()));
+        let theme = app.theme();
+        // The row is laid out for the display name: a long name wraps, a
+        // short one does not.
+        let row_height = |apps: Vec<InstalledApp>| {
+            let rows = crate::applist::rows(&theme, &f, &apps, 0.0);
+            rows.edges[1] - rows.edges[0]
+        };
+        let short = row_height(vec![labelled("com.user.app", "X", 10298, false, 1, 0, 0)]);
+        let long = row_height(vec![labelled("com.user.app", "A rather long application name that needs a second line", 10298, false, 1, 0, 0)]);
+        assert!(long > short, "the row follows the app name: {long} vs {short}");
+        // The row draws the app name where the package name used to stand.
+        let mut row = Canvas::new(W, short as u32);
+        crate::canvas::watch_texts();
+        crate::applist::row(&mut row, &theme, &f, Lang::Hans, &named()[0]);
+        let drawn = crate::canvas::take_watched();
+        assert!(drawn.drawn.iter().any(|text| text.text == "User App"), "the row title is the app name");
+        assert!(drawn.drawn.iter().all(|text| text.text != "com.user.app"), "the row title is not the package name");
+        // The page is headed by the app name; the package stays a fact in it.
+        tap(&mut app, &f, &i, Action::OpenApp(0));
+        assert_eq!(app.screen(), Screen::AppInfo);
+        assert_eq!(&*app.frame(&f, &i).title, "User App");
+        crate::canvas::watch_texts();
+        let cx = Ctx { t: &theme, f: &f, info: &i, state: &app.state, term: None, band: None };
+        let _ = crate::pages::render(Screen::AppInfo, &cx);
+        let drawn = crate::canvas::take_watched();
+        assert!(
+            drawn.drawn.iter().any(|text| text.text == "com.user.app"),
+            "the package stays a fact on the detail page: {:?}",
+            drawn.drawn.iter().map(|text| &text.text).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn an_app_with_no_label_is_headed_by_its_package_name() {
+        let (f, i) = (fonts(), info());
+        let mut app = detail(&f, &i, 0);
+        assert_eq!(&*app.frame(&f, &i).title, "com.user.app");
     }
 
     #[test]
