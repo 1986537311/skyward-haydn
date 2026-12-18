@@ -1,10 +1,11 @@
 use crate::app::{
-    Action, BackupAt, BackupEnd, BackupField, BackupJob, Check, ClashChoice, Confirm, Damage, Data, Dock, DownloadEnd, EraseStop, Field, FileKind,
+    Action, AppAsk, AppEnd, BackupAt, BackupEnd, BackupField, BackupJob, Check, ClashChoice, Confirm, Damage, Data, Dock, DownloadEnd, EraseStop, Field, FileKind,
     FileOp, FileTask, Folder, Frame, FsAction, FsChoice, FsRow, Have, HeroArt, Hit, Install, JobEnd, Keep, Keys, LeftOut, LeftOutWhy, Log,
     Menu, Missing, ModuleStage, Part, Pick, Place, Region, Rows,
     Screen, SkywardCheck, SkywardEnd, SkywardJob, SkywardStage, Slider, Source, State, Switch, SystemsWork, Target, UsbDrive, UsbLink, Wanted, Wipe,
     ADDABLE, BACKUP_PARTS, DATA_PART, DATA_PARTITION, DOWNLOADS, FASTBOOT_CHOICES, LOGS, MEDIA_PART, SCREEN_OFF, TARGETS, TIME_ZONES, UTC, WIPES, installs, listed, slider_place, starting,
 };
+use crate::applist;
 use crate::canvas::Canvas;
 use crate::color::Rgba;
 use crate::editor::{self, EditAct, EditPart, Under};
@@ -95,6 +96,8 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::Modules => modules(cx),
         Screen::ModuleInstall => module_install(cx),
         Screen::HybridImages => hybrid_images(cx),
+        Screen::Apps => apps(cx),
+        Screen::AppInfo => app_info(cx),
         Screen::Relabel => relabel(cx),
         Screen::Filesystems => filesystems(cx),
         Screen::Filesystem => filesystem(cx),
@@ -162,6 +165,8 @@ pub fn confirm_label(which: Confirm, s: &State) -> (&'static str, bool) {
         Confirm::InstallSystem => (confirm::INSTALL, false),
         Confirm::DisableModules => (confirm::DISABLE_MODULES, false),
         Confirm::InstallModule => (confirm::INSTALL_MODULE, false),
+        Confirm::ClearAppData => (confirm::CLEAR_APP_DATA, true),
+        Confirm::UninstallApp => (confirm::UNINSTALL_APP, true),
     };
     (s.lang.pick(label), danger)
 }
@@ -335,6 +340,7 @@ pub fn home_with_active(cx: &Ctx, active: Option<Screen>) -> Frame {
         Screen::Decrypt,
         Screen::Files,
         Screen::Modules,
+        Screen::Apps,
         Screen::Install,
         Screen::Backup,
         Screen::Restore,
@@ -345,6 +351,7 @@ pub fn home_with_active(cx: &Ctx, active: Option<Screen>) -> Frame {
         Row::new(l.pick(texts::page::DECRYPT)).icon(BLUE, Icon::Lock).trail(Trail::Value(fmt::data(l, &cx.state.data))),
         Row::new(l.pick(texts::page::FILES)).icon(BLUE, Icon::Folder),
         Row::new(l.pick(texts::page::ROOT_MODULES)).icon(BLUE, Icon::Module),
+        Row::new(l.pick(texts::page::APPS)).icon(PURPLE, Icon::Apps),
         Row::new(l.pick(texts::page::INSTALL)).icon(GREEN, Icon::Install),
         Row::new(l.pick(texts::page::BACKUP)).icon(BLUE, Icon::Backup),
         Row::new(l.pick(texts::page::RESTORE)).icon(PURPLE, Icon::Restore),
@@ -2864,6 +2871,181 @@ pub fn module_install(cx: &Ctx) -> Frame {
     Frame { back: job.stage.ended(), rows, ..Frame::new(t, fit(c, t, bottom), out, l.pick(texts::root_modules::INSTALL), top) }
 }
 
+/// The applications installed on the data partition, user apps first, each
+/// row opening the app's own page, with the room its code and data take. The
+/// rows are drawn as they scroll into view, so hundreds of packages stay
+/// light.
+pub fn apps(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut c = long_page(cx);
+    let mut out = Vec::new();
+    let top = t.m.content_top;
+    let title = l.pick(texts::page::APPS);
+    // The apps are read from the data partition with user 0's own files open;
+    // while they are closed, the page says so and offers nothing.
+    if !s.apps_reachable() {
+        let list = widgets::list(&mut c, t, f, top, &[Row::new(l.pick(texts::decrypt::NEEDED)).trail(Trail::None)]);
+        let y = widgets::footnote(&mut c, t, f, list.bottom, l.pick(texts::apps::DATA_CLOSED));
+        return Frame::new(t, fit(c, t, y), out, title, top);
+    }
+    // Nothing yet, nothing at all, the list being read, or a read that
+    // failed: one card says which, and a failed read offers to try again.
+    let list = match &s.apps {
+        Some(Ok(apps)) if !apps.is_empty() => apps,
+        Some(Ok(_)) if s.apps_reading => {
+            let card = widgets::list(&mut c, t, f, top, &[Row::new(l.pick(texts::apps::READING)).trail(Trail::None)]);
+            return Frame::new(t, fit(c, t, card.bottom), out, title, top);
+        }
+        Some(Ok(_)) => {
+            let list = widgets::list(&mut c, t, f, top, &[Row::new(l.pick(texts::apps::NONE)).trail(Trail::None)]);
+            let y = widgets::footnote(&mut c, t, f, list.bottom, l.pick(texts::apps::NONE_NOTE));
+            return Frame::new(t, fit(c, t, y), out, title, top);
+        }
+        Some(Err(why)) if !s.apps_reading => {
+            let list = widgets::list(&mut c, t, f, top, &[Row::new(l.pick(texts::apps::UNREADABLE)).trail(Trail::None)]);
+            let y = widgets::footnote(&mut c, t, f, list.bottom, why);
+            let again = widgets::list(&mut c, t, f, y + t.m.card_gap, &[Row::new(l.pick(texts::common::TRY_AGAIN)).trail(Trail::None)]);
+            out.extend(hits(&again.rows, &[Action::RefreshApps]));
+            return Frame::new(t, fit(c, t, again.bottom), out, title, top);
+        }
+        _ => {
+            let card = widgets::list(&mut c, t, f, top, &[Row::new(l.pick(texts::apps::READING)).trail(Trail::None)]);
+            return Frame::new(t, fit(c, t, card.bottom), out, title, top);
+        }
+    };
+    // The count and the note over the rows, and then the rows themselves on a
+    // page one screen tall: their canvases and the page's height come from
+    // the rows.
+    let mut c = sheet(cx, t.m.h, t.pal.bg);
+    let heading = texts::apps::count(l, list.len() as u64);
+    let y = widgets::section_first(&mut c, t, f, top, &heading);
+    let y = widgets::footnote(&mut c, t, f, y, l.pick(texts::apps::INSTALL_NOTE));
+    let rows_top = y + t.m.card_gap;
+    let rows = applist::rows(t, f, list, rows_top);
+    Frame { rows: Some(rows), ..Frame::new(t, c, out, title, top) }
+}
+
+/// One installed app: what it is and how much room it takes, then the two
+/// things the page can do to it — clearing its data, and uninstalling a user
+/// app — each behind a swipe. Work under way, or how it ended, shows in place
+/// of the actions.
+pub fn app_info(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut c = long_page(cx);
+    let mut out = Vec::new();
+    let top = t.m.content_top;
+    let title = l.pick(texts::apps::DETAIL);
+    let Some(app) = s.app_chosen() else {
+        // While the list is read for the first time, or when it could not be
+        // read, the page says so; the app's facts show once the list does.
+        let (row, note, retry) = match (&s.apps, s.apps_reading) {
+            (Some(Ok(_)), _) => (l.pick(texts::apps::GONE), Some(l.pick(texts::apps::GONE_NOTE).to_string()), false),
+            (Some(Err(why)), false) => (l.pick(texts::apps::UNREADABLE), Some(why.clone()), true),
+            _ => (l.pick(texts::apps::READING), None, false),
+        };
+        let list = widgets::list(&mut c, t, f, top, &[Row::new(row).trail(Trail::None)]);
+        let mut y = match &note {
+            Some(note) => widgets::footnote(&mut c, t, f, list.bottom, note),
+            None => list.bottom,
+        };
+        if retry {
+            let again = widgets::list(&mut c, t, f, y + t.m.card_gap, &[Row::new(l.pick(texts::common::TRY_AGAIN)).trail(Trail::None)]);
+            out.extend(hits(&again.rows, &[Action::RefreshApps]));
+            y = again.bottom;
+        }
+        return Frame::new(t, fit(c, t, y), out, title, top);
+    };
+    let mut facts: Vec<(&str, String)> = vec![
+        (l.pick(texts::apps::PACKAGE), app.package.clone()),
+        (l.pick(texts::apps::KIND), l.pick(if app.system { texts::apps::KIND_SYSTEM } else { texts::apps::KIND_USER }).to_string()),
+        (l.pick(texts::apps::UID), app.uid.to_string()),
+        (l.pick(texts::apps::CODE_SIZE), fmt::bytes(app.code_size)),
+        (l.pick(texts::apps::DATA_SIZE), fmt::bytes(app.data_size)),
+    ];
+    if app.external_size > 0 {
+        facts.push((l.pick(texts::apps::EXTERNAL_SIZE), fmt::bytes(app.external_size)));
+    }
+    facts.push((l.pick(texts::apps::TOTAL_SIZE), fmt::bytes(app.total_size())));
+    if !app.code_dirs.is_empty() {
+        let paths = app.code_dirs.iter().map(|dir| dir.display().to_string()).collect::<Vec<_>>().join("\n");
+        facts.push((l.pick(texts::apps::CODE_PATH), paths));
+    }
+    if let Some(installer) = app.installer_name() {
+        facts.push((l.pick(texts::apps::INSTALLER), installer.to_string()));
+    }
+    let mut y = widgets::info_card(&mut c, t, f, top, &facts);
+    if s.app_busy() {
+        // Under way: a card that says what is being done to which app.
+        let job = s.app_job.as_ref().expect("a task under way has a job");
+        let (heading, detail) = match job.action {
+            AppAsk::Clear => (l.pick(texts::apps::CLEARING), texts::apps::clearing_detail(l, &job.package)),
+            AppAsk::Uninstall => (l.pick(texts::apps::UNINSTALLING), texts::apps::uninstalling_detail(l, &job.package)),
+        };
+        y = widgets::progress_card(&mut c, t, f, y + t.m.card_gap, heading, &detail, None);
+    } else {
+        // Done: a row saying how it ended, and why where it failed. The
+        // actions stay below it, so another can be asked for.
+        if let Some(job) = &s.app_job {
+            let end = job.outcome.as_ref().expect("a task not under way has ended");
+            let (heading, icon, failed, detail) = match end {
+                AppEnd::Cleared { freed } => {
+                    (l.pick(texts::apps::CLEARED), GREEN, None, Some(texts::apps::cleared_detail(l, fmt::bytes(*freed))))
+                }
+                AppEnd::Uninstalled { freed } => {
+                    (l.pick(texts::apps::UNINSTALLED_HEADING), GREEN, None, Some(texts::apps::uninstalled_detail(l, fmt::bytes(*freed))))
+                }
+                AppEnd::Failed(why) => match job.action {
+                    AppAsk::Clear => (l.pick(texts::apps::CLEAR_FAILED), RED, Some(why.clone()), None),
+                    AppAsk::Uninstall => (l.pick(texts::apps::UNINSTALL_FAILED), RED, Some(why.clone()), None),
+                },
+            };
+            let row = Row::new(heading).icon(icon, if failed.is_some() { Icon::Wipe } else { Icon::Apps }).trail(Trail::None);
+            let list = widgets::list(&mut c, t, f, y + t.m.card_gap, &[row]);
+            y = match (&failed, &detail) {
+                (Some(why), _) => widgets::footnote(&mut c, t, f, list.bottom, why),
+                (_, Some(detail)) => widgets::footnote(&mut c, t, f, list.bottom, detail),
+                _ => list.bottom,
+            };
+        }
+        if s.apps_reading || !s.apps_reachable() {
+            // Reading the list again, or its files closed: a row says so and
+            // no action is offered that could not run.
+            let said = if s.apps_reachable() { l.pick(texts::apps::READING) } else { l.pick(texts::apps::DATA_CLOSED) };
+            let list = widgets::list(&mut c, t, f, y + t.m.card_gap, &[Row::new(said).trail(Trail::None)]);
+            y = list.bottom;
+        } else {
+            y = widgets::section(&mut c, t, f, y + t.m.card_gap, l.pick(texts::common::ACTIONS));
+            let mut rows = vec![Row::new(l.pick(texts::apps::CLEAR)).subtitle(l.pick(texts::apps::CLEAR_SUB)).trail(Trail::None)];
+            let mut acts = vec![Action::AskApp(AppAsk::Clear)];
+            if app.uninstallable() {
+                rows.push(Row::new(l.pick(texts::apps::UNINSTALL)).tint(t.pal.danger).subtitle(l.pick(texts::apps::UNINSTALL_SUB)).trail(Trail::None));
+                acts.push(Action::AskApp(AppAsk::Uninstall));
+            }
+            let list = widgets::list(&mut c, t, f, y, &rows);
+            out.extend(hits(&list.rows, &acts));
+            y = list.bottom;
+            y = widgets::footnote(&mut c, t, f, y, l.pick(texts::apps::CLEAR_KEEPS));
+            y = widgets::footnote(&mut c, t, f, y, l.pick(if app.uninstallable() { texts::apps::UNINSTALL_NOTE } else { texts::apps::SYSTEM_NOTE }));
+            if let Some(ask) = s.app_ask {
+                let asked = match ask {
+                    AppAsk::Clear => texts::apps::ask_clear(l, &app.package),
+                    AppAsk::Uninstall => texts::apps::ask_uninstall(l, &app.package),
+                };
+                let y2 = widgets::footnote(&mut c, t, f, y, &asked);
+                let which = match ask {
+                    AppAsk::Clear => Confirm::ClearAppData,
+                    AppAsk::Uninstall => Confirm::UninstallApp,
+                };
+                let (label, danger) = confirm_label(which, s);
+                let track = widgets::confirm(&mut c, t, f, y2 + t.m.dp(24.0), label, danger, s.confirm);
+                out.push(Hit { rect: track, action: Action::Confirm(which) });
+                y = track.y + track.h;
+            }
+        }
+    }
+    Frame::new(t, fit(c, t, y), out, title, top)
+}
+
 /// Work on whole partitions: each partition and where it stands, what the
 /// program said of the last, and once it has ended, how. What the system
 /// asked for leaves on its own once it went through every partition, and
@@ -3620,6 +3802,10 @@ pub fn row(screen: Screen, cx: &Ctx, i: usize, c: &mut Canvas) {
         Screen::PartWork => {
             let work = cx.state.part_work.as_ref().expect("the page of partition work shows work");
             widgets::output_row(c, cx.t, cx.f, &work.output, i)
+        }
+        Screen::Apps => {
+            let apps = cx.state.app_list().expect("the app list draws its rows");
+            applist::row(c, cx.t, cx.f, cx.state.lang, &apps[i]);
         }
         other => unreachable!("{other:?} draws no list row by row"),
     }

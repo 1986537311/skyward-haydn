@@ -6,6 +6,7 @@
 //! details. It is a development aid for looking at the layout on the
 //! computer.
 
+use skyward_apps::App as InstalledApp;
 use skyward_info::{Battery, Boot, Charge, DeviceInfo};
 use skyward_ui::app::{App, Data, Keys, Screen};
 use skyward_ui::{Canvas, Fonts, Lang};
@@ -51,6 +52,27 @@ fn info() -> DeviceInfo {
         snapshot: SnapshotState::None,
         boot: Boot { unlocked: Some(true), verified: Some("orange".into()) },
     }
+}
+
+fn sample_apps() -> Vec<InstalledApp> {
+    let app = |package: &str, uid: u32, system: bool, code: u64, data: u64, external: u64| InstalledApp {
+        package: package.into(),
+        uid,
+        system,
+        installer: if system { "@system".into() } else { "com.xiaomi.market".into() },
+        data_dir: format!("/data/user/0/{package}"),
+        code_dirs: vec![std::path::PathBuf::from(format!("/data/app/~~sample==/{package}-sample=="))],
+        code_size: code,
+        data_size: data,
+        external_size: external,
+    };
+    vec![
+        app("com.tencent.mm", 10298, false, 689_000_000, 3_421_000_000, 82_000_000),
+        app("com.quark.browser", 10299, false, 412_000_000, 286_000_000, 0),
+        app("com.example.notes", 10300, false, 18_000_000, 2_400_000, 0),
+        app("com.miui.securitycenter", 1000, true, 96_000_000, 14_000_000, 0),
+        app("com.android.settings", 1000, true, 42_000_000, 3_000_000, 0),
+    ]
 }
 
 fn render(out: &PathBuf, name: &str, screen: Screen, configure: impl FnOnce(&mut App), now: u64) -> anyhow::Result<()> {
@@ -141,6 +163,15 @@ fn main() -> anyhow::Result<()> {
         5000,
     )?;
     render(&out, "hybrid.png", Screen::HybridImages, |app| app.state.data = Data::Open, 5000)?;
+    render(&out, "apps.png", Screen::Apps, |app| {
+        app.state.data = Data::Open;
+        app.state.apps = Some(Ok(sample_apps()));
+    }, 5000)?;
+    render(&out, "app-info.png", Screen::AppInfo, |app| {
+        app.state.data = Data::Open;
+        app.state.apps = Some(Ok(sample_apps()));
+        app.state.app = Some("com.tencent.mm".into());
+    }, 5000)?;
     render(&out, "advanced.png", Screen::Advanced, |app| app.state.data = Data::Open, 5000)?;
     render(&out, "search.png", Screen::Search, |app| app.state.data = Data::Open, 5000)?;
     render(

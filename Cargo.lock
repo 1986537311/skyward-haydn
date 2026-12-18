@@ -2472,6 +2472,7 @@ dependencies = [
  "httparse",
  "libc",
  "procfs",
+ "skyward-apps",
  "skyward-backup",
  "skyward-binder",
  "skyward-block",
@@ -2495,6 +2496,14 @@ dependencies = [
  "ureq",
  "zip 8.6.0",
  "zstd",
+]
+
+[[package]]
+name = "skyward-apps"
+version = "0.6.1"
+dependencies = [
+ "anyhow",
+ "tempfile",
 ]
 
 [[package]]
@@ -2809,6 +2818,7 @@ dependencies = [
  "quote",
  "serde",
  "serde_json",
+ "skyward-apps",
  "skyward-info",
  "skyward-install",
  "skyward-net",

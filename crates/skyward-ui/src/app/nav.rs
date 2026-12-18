@@ -256,6 +256,17 @@ impl App {
                 }
                 self.state.relabel = None;
             }
+            // The app's page stays while work on it is under way; done, what
+            // was asked and how it ended go with the page.
+            Screen::AppInfo => {
+                if self.state.app_busy() {
+                    self.say(l.pick(texts::toast::back::WAIT), now);
+                    return false;
+                }
+                self.state.app = None;
+                self.state.app_ask = None;
+                self.state.app_job = None;
+            }
             // An install under way leaves nothing of the module behind, so
             // it is stopped before the page goes; the store is read again
             // once it has.
@@ -427,6 +438,11 @@ impl App {
             Screen::Mount => vec![Effect::ReadMounts],
             Screen::Filesystems => vec![Effect::ReadFilesystems],
             Screen::Modules => vec![Effect::ReadModules],
+            // The apps and the room their code and data take are read as the
+            // list opens; an app's page opens from that list, and reads it
+            // only if it has none, as after the partition was opened for it.
+            Screen::Apps => self.apps_arriving(),
+            Screen::AppInfo if !self.state.apps_reading && self.state.app_list().is_none() => self.apps_arriving(),
             Screen::Slot | Screen::Reboot => vec![Effect::ReadSlots],
             Screen::Systems => vec![Effect::ReadSystems],
             Screen::Restore => vec![self.find_backups()],
