@@ -179,6 +179,7 @@ not_mounted = "Tidak di-mount"
 locked = "Terkunci"
 decrypted = "Terdekripsi"
 wiped = "Dihapus"
+decrypting = "Mendekripsi"
 erased = "Partisi data sudah dihapus"
 
 [wipe.part]
@@ -416,6 +417,7 @@ security_title = "Keamanan"
 password = "Sandi"
 enter_password = "Masukkan sandi"
 show_password = "Tampilkan sandi"
+
 connect = "Hubungkan"
 details = "Detail jaringan"
 bands = "Pita frekuensi"
@@ -557,6 +559,8 @@ failed = "Tidak dapat menyimpan screenshot: {why}"
 not_kept = "Screenshot yang disimpan sementara tidak dapat masuk ke galeri: {why}"
 
 [confirm]
+disable_modules = "Geser untuk nonaktifkan semua"
+install_module = "Geser untuk instal"
 install = "Geser untuk instal"
 repair = "Geser untuk perbaiki"
 change = "Geser untuk ubah"
@@ -579,6 +583,7 @@ switch_and_reboot = "Geser untuk beralih dan mulai ulang"
 remove = "Geser untuk hapus"
 
 [page]
+root_modules = "Modul"
 home = "Beranda"
 wlan = "Wi-Fi"
 decrypt = "Dekripsi"
@@ -586,6 +591,7 @@ advanced = "Lanjutan"
 settings = "Setelan"
 reboot = "Mulai ulang"
 about = "Tentang ponsel"
+
 specs = "Semua spesifikasi"
 logs = "Ekspor log"
 screen_timeout = "Waktu tunggu layar"
@@ -646,12 +652,24 @@ vibration = "Getaran"
 touch_vibration = "Getaran sentuhan"
 vibration_intensity = "Intensitas getaran"
 general = "Umum"
+
 file_transfer = "Transfer file"
 file_transfer_note = "Jika aktif, komputer dapat mengelola file di penyimpanan internal setelah penyimpanan itu didekripsi."
 adb = "Proses debug adb"
 adb_note = "Jika aktif, komputer mendapat shell root di ponsel ini melalui adb tanpa kunci layar. adb sideload tetap berfungsi saat nonaktif."
 debugging = "Proses debug"
 about = "Tentang"
+
+security = "Keamanan"
+forget_lock = "Hapus kata sandi tersimpan"
+forget_lock_note = "Saat menyala berikutnya kata sandi diminta lagi."
+lock_deleted = "Kata sandi tersimpan sudah dihapus"
+no_lock = "Tidak ada kata sandi tersimpan"
+
+forget_wifi = "Hapus jaringan Wi-Fi tersimpan"
+forget_wifi_note = "Recovery tidak lagi tersambung otomatis."
+wifi_deleted = "Jaringan Wi-Fi tersimpan sudah dihapus"
+no_wifi = "Tidak ada jaringan Wi-Fi tersimpan"
 
 [reboot]
 to = "Mulai ulang ke"
@@ -718,6 +736,10 @@ wrong_pattern = "Pola salah"
 wrong_password = "PIN atau sandi salah"
 try_later = "Coba lagi nanti"
 
+remember = "Ingat kata sandi"
+remember_note = "Membuka partisi saat menyala"
+lock_forgotten = "Kata sandi tersimpan salah dan dihapus"
+
 [decrypt.retry_in]
 other = "Coba lagi dalam {n} detik"
 
@@ -735,11 +757,14 @@ verify_signatures = "Verifikasi tanda tangan zip"
 verify_signatures_note = "Jika aktif, hanya zip yang ditandatangani dengan kunci resmi ponsel ini yang diinstal."
 flash_skyward_again = "Flash ulang Skyward"
 flash_skyward_again_note = "Jika aktif, Skyward di-flash kembali ke partisi recovery yang ditimpa oleh update sistem atau zip flashable."
+skip_device_check = "Lewati pemeriksaan model"
+skip_device_check_note = "Saat aktif, paket dipasang tanpa memeriksa apakah untuk ponsel ini; paket untuk ponsel lain dapat membuat ponsel ini tidak bisa menyala."
 
 [install.title]
 from_computer = "Instal dari komputer"
 from_storage = "Instal dari penyimpanan internal"
 from_usb_drive = "Instal dari drive USB"
+from_virtual_sd = "Instal dari kartu SD virtual"
 from_files = "Instal dari Pengelola file"
 system_update = "Instal update sistem"
 security_update = "Instal update keamanan"
@@ -748,6 +773,10 @@ rescue = "Mode rescue"
 [place]
 storage = "Penyimpanan internal"
 usb_drive = "Drive USB"
+virtual_sd = "Kartu SD virtual"
+virtual_sd_note = "Kedua sistem membacanya dan menulis ke sana"
+virtual_sd_choose = "Pilih paket atau image di kartu SD virtual"
+virtual_sd_missing = "Kartu SD virtual tidak terpasang"
 
 [installing]
 update_writing = "Langkah 1 dari 3: menulis sistem baru {p}%"
@@ -935,6 +964,7 @@ in_about = "Setelan > Tentang ponsel"
 in_specs = "Setelan > Tentang ponsel > Semua spesifikasi"
 
 [search.keys]
+root_modules = "modules magisk kernelsu sukisu apatch root"
 wlan = "jaringan nirkabel internet"
 dual_boot = "sistem kedua ganda beralih"
 install = "instal pasang paket"
@@ -1053,6 +1083,7 @@ sizing = "Menghitung ukuran cadangan"
 nothing_saved = "Tidak ada cadangan yang disimpan."
 saved_to_storage = "Disimpan ke Skyward/backups/{name} di penyimpanan internal"
 saved_to_usb_drive = "Disimpan ke Skyward/backups/{name} di drive USB"
+saved_to_virtual_sd = "Disimpan ke Skyward/backups/{name} di kartu SD virtual"
 backup_complete = "Pencadangan selesai"
 backup_incomplete = "Pencadangan tidak selesai"
 backup_failed = "Pencadangan gagal"
@@ -1551,3 +1582,35 @@ none = "Tidak ada yang dapat diinstal di sini"
 no_usb_drive = "Tidak ada drive USB"
 connect_usb_drive = "Hubungkan drive USB melalui OTG untuk melihat filenya di sini."
 usb_drive_format = "Gunakan drive USB berformat FAT32 atau exFAT. {why}"
+
+# The root solution the installed system runs, and the modules it serves.
+[root_modules]
+reading = "Membaca modul…"
+unreadable = "Modul tidak dapat dibaca"
+no_root = "Tidak ada solusi root"
+no_root_note = "Sistem tidak punya solusi root yang menyajikan modul: pasang Magisk, KernelSU, atau APatch dulu."
+none = "Tidak ada modul"
+left_out = "Dinonaktifkan"
+to_remove = "Akan dihapus"
+disable_all_note = "Untuk sistem yang gagal menyala karena sebuah modul: semua modul tetap di tempatnya dan disajikan lagi setelah dinyalakan."
+served = "Aktif"
+removed = "Hapus"
+
+install = "Pasang modul"
+choose = "Pilih modul"
+choose_in_storage = "Pilih modul di penyimpanan internal"
+choose_in_virtual_sd = "Pilih modul di kartu SD virtual"
+choose_on_usb_drive = "Pilih modul di drive USB"
+what = "Zip diekstrak ke partisi data, dan sistem memuat modul saat menyala."
+caution = "Tidak semua modul terpasang dengan baik di recovery: gunakan dengan hati-hati."
+run_script = "Jalankan skrip modul"
+run_script_note = "Skrip sebagian modul tidak berjalan baik di recovery: matikan untuk melewatinya."
+unpacking = "Mengekstrak modul"
+installing = "Memasang modul"
+installed = "Modul terpasang"
+failed = "Modul tidak dapat dipasang"
+[root_modules.count]
+other = "{n} modul"
+
+[shade]
+title = "Pusat kontrol"

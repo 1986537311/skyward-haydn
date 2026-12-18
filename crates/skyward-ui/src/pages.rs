@@ -1,8 +1,8 @@
 use crate::app::{
     Action, BackupAt, BackupEnd, BackupField, BackupJob, Check, ClashChoice, Confirm, Damage, Data, Dock, DownloadEnd, EraseStop, Field, FileKind,
     FileOp, FileTask, Fold, Folder, Frame, FsAction, FsChoice, FsRow, Have, HeroArt, Hit, Install, JobEnd, Keep, Keys, LeftOut, LeftOutWhy, Log,
-    Menu, Missing, Part, Pick, Place, Region, Rows,
-    Screen, SkywardCheck, SkywardEnd, SkywardJob, SkywardStage, Slider, Source, State, Switch, SystemsWork, Target, UsbDrive, UsbLink, Wipe,
+    Menu, Missing, ModuleStage, Part, Pick, Place, Region, Rows,
+    Screen, SkywardCheck, SkywardEnd, SkywardJob, SkywardStage, Slider, Source, State, Switch, SystemsWork, Target, UsbDrive, UsbLink, Wanted, Wipe,
     ADDABLE, BACKUP_PARTS, DATA_PART, DATA_PARTITION, DOWNLOADS, FASTBOOT_CHOICES, LOGS, MEDIA_PART, SCREEN_OFF, TARGETS, TIME_ZONES, UTC, WIPES, installs, listed, slider_place, starting,
 };
 use crate::canvas::Canvas;
@@ -25,6 +25,7 @@ use skyward_net::download::Progress;
 use skyward_net::saved::Saved;
 use skyward_net::supplicant::Security;
 use skyward_net::wlan::{Bands, Network, Power, Stage as Joining};
+use skyward_root::Module;
 use skyward_systems::{Held, Other, Who};
 use skyward_vab::{Slot, Standing};
 use std::borrow::Cow;
@@ -90,6 +91,8 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::Editor => editor(cx),
         Screen::Unsaved => unsaved(cx),
         Screen::Terminal => terminal(cx),
+        Screen::Modules => modules(cx),
+        Screen::ModuleInstall => module_install(cx),
         Screen::Relabel => relabel(cx),
         Screen::Filesystems => filesystems(cx),
         Screen::Filesystem => filesystem(cx),
@@ -155,6 +158,8 @@ pub fn confirm_label(which: Confirm, s: &State) -> (&'static str, bool) {
         Confirm::SwitchSystem => (confirm::SWITCH_AND_REBOOT, false),
         Confirm::RemoveSystem => (confirm::REMOVE, true),
         Confirm::InstallSystem => (confirm::INSTALL, false),
+        Confirm::DisableModules => (confirm::DISABLE_MODULES, false),
+        Confirm::InstallModule => (confirm::INSTALL_MODULE, false),
     };
     (s.lang.pick(label), danger)
 }
@@ -306,11 +311,21 @@ pub fn home_with_active(cx: &Ctx, active: Option<Screen>) -> Frame {
         out.extend(hits(&first.rows, &opens));
         y = first.bottom + t.m.card_gap;
     }
-    let tool_screens = [Screen::Install, Screen::Backup, Screen::Restore, Screen::Mount, Screen::Decrypt];
+    // The row says nothing of the partition, and leads to the page: while
+    // the owner's files are closed, the page that opens them stands in
+    // front of it, and the modules open once it has.
+    let served = modules_value(cx);
+    let mut modules = Row::new(l.pick(texts::page::ROOT_MODULES)).icon(SLATE, Icon::Module);
+    if let Some(value) = &served {
+        modules = modules.trail(Trail::Value(value));
+    }
+    let tool_screens =
+        [Screen::Install, Screen::Backup, Screen::Modules, Screen::Restore, Screen::Mount, Screen::Decrypt];
     let tools_active = active.and_then(|a| tool_screens.iter().position(|&s| s == a));
     let tools = widgets::list_active(&mut c, t, f, y, &[
         Row::new(l.pick(texts::page::INSTALL)).icon(GREEN, Icon::Install),
         Row::new(l.pick(texts::page::BACKUP)).icon(BLUE, Icon::Backup),
+        modules,
         Row::new(l.pick(texts::page::RESTORE)).icon(PURPLE, Icon::Restore),
         Row::new(l.pick(texts::page::MOUNT)).icon(SLATE, Icon::Mount),
         Row::new(l.pick(texts::page::DECRYPT)).icon(BLUE, Icon::Lock).trail(Trail::Value(fmt::data(l, &cx.state.data))),
@@ -344,6 +359,19 @@ fn systems_value(cx: &Ctx) -> Option<String> {
             (Some(other), Who::Other) => other.name.clone(),
         }),
         _ => None,
+    }
+}
+
+/// What the modules entry on the home page says beside its name: how many
+/// modules the solution serves, or that the phone has none to serve.
+fn modules_value(cx: &Ctx) -> Option<String> {
+    let l = cx.state.lang;
+    match &cx.state.modules {
+        Some(Err(_)) => Some(l.pick(texts::root_modules::UNREADABLE).into()),
+        Some(Ok(store)) if store.installed.is_none() => Some(l.pick(texts::root_modules::NO_ROOT).into()),
+        Some(Ok(store)) if store.modules.is_empty() => Some(l.pick(texts::root_modules::NONE).into()),
+        Some(Ok(store)) => Some(texts::root_modules::count(l, store.modules.len() as u64)),
+        None => None,
     }
 }
 
@@ -390,7 +418,23 @@ pub fn settings(cx: &Ctx) -> Frame {
         Row::new(l.pick(texts::page::TIME_ZONE)).icon(ORANGE, Icon::Clock).trail(Trail::Value(s.zone_name())),
     ]);
     out.extend(hits(&general.rows, &[Action::Open(Screen::Language), Action::Open(Screen::TimeZone)]));
-    y = widgets::section(&mut c, t, f, general.bottom, "USB");
+    // The screen lock the recovery keeps and the networks it joins by
+    // itself can be taken away here, for a phone handed on or a lock about
+    // to change: the rows stay, and say so when there is nothing to take
+    // away.
+    let y = widgets::section(&mut c, t, f, general.bottom, l.pick(texts::settings::SECURITY));
+    let forget = widgets::list(&mut c, t, f, y, &[
+        Row::new(l.pick(texts::settings::FORGET_LOCK))
+            .icon(SLATE, Icon::Lock)
+            .subtitle(l.pick(texts::settings::FORGET_LOCK_NOTE))
+            .trail(Trail::None),
+        Row::new(l.pick(texts::settings::FORGET_WIFI))
+            .icon(BLUE, Icon::Wlan)
+            .subtitle(l.pick(texts::settings::FORGET_WIFI_NOTE))
+            .trail(Trail::None),
+    ]);
+    out.extend(hits(&forget.rows, &[Action::ForgetKept, Action::ForgetWifi]));
+    let mut y = widgets::section(&mut c, t, f, forget.bottom, "USB");
     let usb = widgets::list(&mut c, t, f, y, &[Row::new(l.pick(texts::settings::FILE_TRANSFER)).icon(BLUE, Icon::Usb).trail(Trail::Switch(s.file_transfer))]);
     out.extend(hits(&usb.rows, &[Action::Toggle(Switch::FileTransfer)]));
     y = widgets::footnote(&mut c, t, f, usb.bottom, l.pick(texts::settings::FILE_TRANSFER_NOTE));
@@ -502,8 +546,9 @@ pub fn mount(cx: &Ctx) -> Frame {
     Frame::new(t, fit(c, t, bottom), out, l.pick(texts::page::MOUNT), top)
 }
 
-/// Who made the recovery, as the About page names them under its version.
-const AUTHOR: &str = "© 2026 Kirk Lin";
+/// Who made the recovery, and who brought it to this phone, as the About
+/// page names them under its version.
+const AUTHOR: &str = "© 2026 Kirk Lin && venti1112";
 
 /// About this device, modelled on the stock「我的设备」: the wordmark, the
 /// version and its author over a moving colour field, and the summary,
@@ -761,6 +806,13 @@ fn code(cx: &Ctx, mut c: Canvas, user: u32, keys: Keys, checking: bool) -> Frame
     let room = m.w as f32 - m.title_x * 2.0;
     let more = widgets::centred(&mut c, &f.heading, &title, x, m.dp(130.0), m.dp(24.0), m.dp(TITLE_PITCH), t.pal.text, room);
     widgets::centred(&mut c, &f.body, &note, x, m.dp(166.0) + more, m.sub_px, m.sub_pitch, ink, room);
+    // The screen lock typed may be kept, so that the pages come up without
+    // a word typed; it is not kept unless asked for.
+    let remember = Row::new(l.pick(texts::decrypt::REMEMBER))
+        .subtitle(l.pick(texts::decrypt::REMEMBER_NOTE))
+        .trail(Trail::Switch(s.keep_lock));
+    let kept = widgets::list(&mut c, t, f, m.dp(196.0) + more, &[remember]);
+    out.extend(hits(&kept.rows, &[Action::Remember]));
     let mut pattern = None;
     let bottom = match keys {
         Keys::Letters => {
@@ -906,13 +958,26 @@ pub fn install(cx: &Ctx) -> Frame {
         Some(UsbDrive::Unreadable(_)) => texts::usb_drive::UNREADABLE,
         None => texts::usb_drive::WANTED,
     };
+    // The places are listed from the one in the phone outwards: internal
+    // storage, the shared card, then a drive.
     rows.push(Row::new(install_title(l, Source::File(Place::Storage))).icon(BLUE, Icon::Phone).subtitle(l.pick(storage)));
+    let mut sources = vec![from_storage];
+    // The virtual SD card of the multi-system toolbox is offered only on the
+    // phones that have its partition, mounted as the pages come up. Its note
+    // is the one internal storage gives, with the card in its place.
+    if cx.state.place_open(Place::VirtualSd) {
+        let shared = l.pick(texts::place::VIRTUAL_SD_CHOOSE);
+        rows.push(Row::new(install_title(l, Source::File(Place::VirtualSd))).icon(BLUE, Icon::Mount).subtitle(shared));
+        sources.push(Action::Open(Screen::Choose(Place::VirtualSd)));
+    }
     rows.push(Row::new(install_title(l, Source::File(Place::UsbDrive))).icon(PURPLE, Icon::UsbDrive).subtitle(l.pick(usb)));
+    sources.push(Action::Open(Screen::Choose(Place::UsbDrive)));
     let sideload = l.pick(texts::install::SIDELOAD);
     rows.push(Row::new(install_title(l, Source::Computer)).icon(GREEN, Icon::Usb).subtitle(sideload));
+    sources.push(Action::Sideload);
     let methods = widgets::list(&mut c, t, f, y, &rows);
-    let from_usb = Action::Open(Screen::Choose(Place::UsbDrive));
-    let mut out = hits(&methods.rows[methods.rows.len() - 3..], &[from_storage, from_usb, Action::Sideload]);
+    let start = methods.rows.len() - sources.len();
+    let mut out = hits(&methods.rows[start..], &sources);
     // A phone that can hold a second system installs one from here too.
     let what = l.pick(match cx.state.dual_boot {
         true => texts::install::WHAT_WITH_SECOND_SYSTEM,
@@ -930,7 +995,24 @@ pub fn install(cx: &Ctx) -> Frame {
         out.extend(hits(&options.rows, &[Action::Toggle(Switch::KeepRecovery)]));
         y = widgets::footnote(&mut c, t, f, options.bottom, l.pick(texts::install::FLASH_SKYWARD_AGAIN_NOTE));
     }
+    // A package that names another phone is refused, unless this is turned
+    // on: the row says what that risks, and is tinted while it stands.
+    let mut row = Row::new(l.pick(texts::install::SKIP_DEVICE_CHECK))
+        .subtitle(l.pick(texts::install::SKIP_DEVICE_CHECK_NOTE))
+        .trail(Trail::Switch(cx.state.skip_device_check));
+    if cx.state.skip_device_check {
+        row = row.tint(t.pal.danger);
+    }
+    let unchecked = widgets::list(&mut c, t, f, y + t.m.card_gap, &[row]);
+    out.extend(hits(&unchecked.rows, &[Action::Toggle(Switch::SkipDeviceCheck)]));
+    let y = unchecked.bottom;
     Frame::new(t, fit(c, t, y), out, l.pick(texts::page::INSTALL), top)
+}
+
+/// What the phone is called where a page says a package is not for it:
+/// every name it answers to, as its own builds give it.
+fn called(cx: &Ctx) -> String {
+    fmt::list(cx.state.lang, cx.info.names.iter().map(String::as_str))
 }
 
 /// How installing from `source` is named: on the install page, and as the
@@ -941,6 +1023,7 @@ fn install_title(l: Lang, source: Source) -> &'static str {
         Source::Computer => title::FROM_COMPUTER,
         Source::File(Place::Storage) => title::FROM_STORAGE,
         Source::File(Place::UsbDrive) => title::FROM_USB_DRIVE,
+        Source::File(Place::VirtualSd) => title::FROM_VIRTUAL_SD,
         Source::Opened { .. } => title::FROM_FILES,
         Source::Asked { security: false } => title::SYSTEM_UPDATE,
         Source::Asked { security: true } => title::SECURITY_UPDATE,
@@ -953,6 +1036,7 @@ fn place_name(l: Lang, place: Place) -> &'static str {
     l.pick(match place {
         Place::Storage => texts::place::STORAGE,
         Place::UsbDrive => texts::place::USB_DRIVE,
+        Place::VirtualSd => texts::place::VIRTUAL_SD,
     })
 }
 
@@ -1052,7 +1136,12 @@ fn reflashed(c: &mut Canvas, cx: &Ctx, y: f32) -> f32 {
 /// What the install script showed, where there is any: its heading, and
 /// under it the lines as the page's long list, the last thing on the page.
 fn script_output(c: &mut Canvas, cx: &Ctx, y: f32, rows: &mut Option<Rows>) -> f32 {
-    let lines = &cx.state.script_output;
+    script_lines(c, cx, y, rows, &cx.state.script_output)
+}
+
+/// The lines `lines` under their heading, as the long list the page scrolls
+/// through them by.
+fn script_lines(c: &mut Canvas, cx: &Ctx, y: f32, rows: &mut Option<Rows>, lines: &[String]) -> f32 {
     if lines.is_empty() {
         return y;
     }
@@ -1147,7 +1236,7 @@ fn installing_on(cx: &Ctx, mut c: Canvas) -> (Canvas, Vec<Hit>, Option<Rows>, f3
             let note = l.pick(match s.source {
                 Source::Computer => texts::installing::CANCEL_ENDS_SIDELOAD,
                 Source::Rescue => texts::installing::CANCEL_LEAVES_RESCUE,
-                Source::File(Place::Storage) | Source::Opened { drive: false } | Source::Asked { .. } => texts::installing::CANCEL,
+                Source::File(Place::Storage | Place::VirtualSd) | Source::Opened { drive: false } | Source::Asked { .. } => texts::installing::CANCEL,
                 Source::File(Place::UsbDrive) | Source::Opened { drive: true } => texts::installing::CANCEL_KEEP_USB_DRIVE,
             });
             widgets::footnote(&mut c, t, f, y, note)
@@ -1157,7 +1246,7 @@ fn installing_on(cx: &Ctx, mut c: Canvas) -> (Canvas, Vec<Hit>, Option<Rows>, f3
             let y = widgets::list(&mut c, t, f, top, &[standing(l.pick(texts::installing::READING_FILE), GREEN, Icon::Install, &detail)]).bottom;
             match s.source {
                 Source::Computer | Source::Rescue => widgets::footnote(&mut c, t, f, y, l.pick(texts::installing::KEEP_CABLE)),
-                Source::File(Place::Storage) | Source::Opened { drive: false } | Source::Asked { .. } => y,
+                Source::File(Place::Storage | Place::VirtualSd) | Source::Opened { drive: false } | Source::Asked { .. } => y,
                 Source::File(Place::UsbDrive) | Source::Opened { drive: true } => widgets::footnote(&mut c, t, f, y, l.pick(texts::installing::KEEP_USB_DRIVE)),
             }
         }
@@ -1298,7 +1387,7 @@ fn installing_on(cx: &Ctx, mut c: Canvas) -> (Canvas, Vec<Hit>, Option<Rows>, f3
             let y = widgets::progress_card(&mut c, t, f, top, &texts::flash::flashing(l, partition), &detail, done);
             let keep = l.pick(match s.source {
                 Source::Computer | Source::Rescue => texts::flash::KEEP_CABLE,
-                Source::File(Place::Storage) | Source::Opened { drive: false } | Source::Asked { .. } => texts::flash::KEEP_POWER,
+                Source::File(Place::Storage | Place::VirtualSd) | Source::Opened { drive: false } | Source::Asked { .. } => texts::flash::KEEP_POWER,
                 Source::File(Place::UsbDrive) | Source::Opened { drive: true } => texts::flash::KEEP_USB_DRIVE,
             });
             widgets::footnote(&mut c, t, f, y, keep)
@@ -1386,7 +1475,7 @@ fn asked_package(c: &mut Canvas, cx: &Ctx, y: f32) -> f32 {
 fn until_installed(l: Lang, source: Source) -> &'static str {
     l.pick(match source {
         Source::Computer | Source::Rescue => texts::installing::UNTIL_KEEP_CABLE,
-        Source::File(Place::Storage) | Source::Opened { drive: false } | Source::Asked { .. } => texts::installing::UNTIL_KEEP_POWER,
+        Source::File(Place::Storage | Place::VirtualSd) | Source::Opened { drive: false } | Source::Asked { .. } => texts::installing::UNTIL_KEEP_POWER,
         Source::File(Place::UsbDrive) | Source::Opened { drive: true } => texts::installing::UNTIL_KEEP_USB_DRIVE,
     })
 }
@@ -1467,7 +1556,7 @@ fn finished(
             next.bottom
         }
         Outcome::Refused(r) => {
-            let reason = fmt::refusal(l, r, &cx.info.codename, source, cx.state.zone());
+            let reason = fmt::refusal(l, r, &called(cx), source, cx.state.zone());
             let y = widgets::list(c, t, f, top, &[standing(l.pick(installed::CANT_INSTALL), ORANGE, Icon::Install, &reason)]).bottom;
             // What the system asked for and did not go in leaves the phone
             // where it was, from which it may go back to the system.
@@ -1867,11 +1956,26 @@ pub fn backup(cx: &Ctx) -> Frame {
         Some(UsbDrive::Unreadable(_)) => texts::usb_drive::UNREADABLE,
         None => texts::usb_drive::WANTED,
     });
-    let places = widgets::list(&mut c, t, f, y, &[
-        Row::new(place_name(l, Place::Storage)).subtitle(&storage).trail(Trail::Check(s.backup_to == Place::Storage)),
-        Row::new(place_name(l, Place::UsbDrive)).subtitle(usb).trail(Trail::Check(s.backup_to == Place::UsbDrive)),
-    ]);
-    out.extend(hits(&places.rows, &[Action::BackupTo(Place::Storage), Action::BackupTo(Place::UsbDrive)]));
+    // The card's free room is counted as internal storage's is, so the two
+    // places say the same thing under their names.
+    let card = match s.virtual_sd_free.map(fmt::gb) {
+        Some(free) => texts::backup::free(l, free),
+        None => l.pick(texts::backup::FREE_UNKNOWN).to_string(),
+    };
+    // The places are listed as they are on the install page: internal
+    // storage, the shared card, then a drive.
+    let mut place_rows = vec![Row::new(place_name(l, Place::Storage)).subtitle(&storage).trail(Trail::Check(s.backup_to == Place::Storage))];
+    let mut place_actions = vec![Action::BackupTo(Place::Storage)];
+    // The virtual SD card is a place only while it is mounted, so a backup
+    // can never be sent to one the phone no longer has.
+    if s.place_open(Place::VirtualSd) {
+        place_rows.push(Row::new(place_name(l, Place::VirtualSd)).subtitle(&card).trail(Trail::Check(s.backup_to == Place::VirtualSd)));
+        place_actions.push(Action::BackupTo(Place::VirtualSd));
+    }
+    place_rows.push(Row::new(place_name(l, Place::UsbDrive)).subtitle(usb).trail(Trail::Check(s.backup_to == Place::UsbDrive)));
+    place_actions.push(Action::BackupTo(Place::UsbDrive));
+    let places = widgets::list(&mut c, t, f, y, &place_rows);
+    out.extend(hits(&places.rows, &place_actions));
     let named = name_rows(&mut c, cx, places.bottom, s.backup_name.as_deref(), s.backup_note.as_deref(), &mut out);
     let y = widgets::section(&mut c, t, f, named, l.pick(texts::common::OPTIONS));
     let options = widgets::list(&mut c, t, f, y, &[
@@ -1982,7 +2086,7 @@ pub fn restore_backup(cx: &Ctx) -> Frame {
             }
             let y = widgets::info_card(&mut c, t, f, top, &facts);
             let y = name_rows(&mut c, cx, y, held.name.as_deref(), held.note.as_deref(), &mut out);
-            if held.device != i.codename {
+            if !i.names.contains(&held.device) {
                 widgets::footnote(&mut c, t, f, y, &texts::backup::refused::other_phone(l, &held.device))
             } else {
                 let y = widgets::section(&mut c, t, f, y, l.pick(texts::restore::CONTENTS));
@@ -2224,6 +2328,7 @@ pub fn backup_job(cx: &Ctx) -> Frame {
                     let saved = match job.place {
                         Place::Storage => said::saved_to_storage(l, name),
                         Place::UsbDrive => said::saved_to_usb_drive(l, name),
+                        Place::VirtualSd => said::saved_to_virtual_sd(l, name),
                     };
                     (l.pick(said::BACKUP_COMPLETE), GREEN, saved)
                 }
@@ -2242,9 +2347,9 @@ pub fn backup_job(cx: &Ctx) -> Frame {
     match &job.outcome {
         None => {
             let note = match (job.restore, job.at, job.place) {
-                (false, _, Place::Storage) => said::BACKUP_KEEP_POWER,
+                (false, _, Place::Storage | Place::VirtualSd) => said::BACKUP_KEEP_POWER,
                 (false, _, Place::UsbDrive) => said::BACKUP_KEEP_USB_DRIVE,
-                (true, Some(a), Place::Storage) if !a.checking => said::RESTORE_KEEP_POWER,
+                (true, Some(a), Place::Storage | Place::VirtualSd) if !a.checking => said::RESTORE_KEEP_POWER,
                 (true, Some(a), Place::UsbDrive) if !a.checking => said::RESTORE_KEEP_USB_DRIVE,
                 (true, _, _) => said::NOTHING_UNTIL_VERIFIED,
             };
@@ -2491,6 +2596,213 @@ fn remade(row: &FsRow, s: &State) -> String {
     }
 }
 
+/// The root solution the installed system runs and the modules it serves,
+/// each row opening the page of one, and a swipe that leaves every one of
+/// them out of the next start.
+pub fn modules(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut c = long_page(cx);
+    let mut out = Vec::new();
+    let top = t.m.content_top;
+    let title = l.pick(texts::page::ROOT_MODULES);
+    let store = match &s.modules {
+        None => {
+            // Still being opened, or opened as far as it would: the page
+            // says which rather than waiting on nothing.
+            let (said, why) = match &s.data {
+                Data::Failed(why) => (texts::root_modules::UNREADABLE, Some(why.as_str())),
+                Data::Erased => (texts::root_modules::UNREADABLE, Some(l.pick(texts::data::ERASED))),
+                _ => (texts::root_modules::READING, None),
+            };
+            let list = widgets::list(&mut c, t, f, top, &[Row::new(l.pick(said)).trail(Trail::None)]);
+            let y = match why {
+                Some(why) => widgets::footnote(&mut c, t, f, list.bottom, why),
+                None => list.bottom,
+            };
+            return Frame::new(t, fit(c, t, y), out, title, top);
+        }
+        Some(Err(why)) => {
+            let list = widgets::list(&mut c, t, f, top, &[Row::new(l.pick(texts::root_modules::UNREADABLE)).trail(Trail::None)]);
+            let y = widgets::footnote(&mut c, t, f, list.bottom, why);
+            return Frame::new(t, fit(c, t, y), out, title, top);
+        }
+        Some(Ok(store)) => store,
+    };
+    // Nothing serves modules, or nothing is served: what the page says of
+    // it, and why.
+    let nothing = match (&store.installed, store.modules.is_empty()) {
+        (None, _) => Some((texts::root_modules::NO_ROOT, Some(texts::root_modules::NO_ROOT_NOTE))),
+        (Some(_), true) => Some((texts::root_modules::NONE, None)),
+        (Some(_), false) => None,
+    };
+    if let Some((said, why)) = nothing {
+        let list = widgets::list(&mut c, t, f, top, &[Row::new(l.pick(said)).trail(Trail::None)]);
+        let y = match why {
+            Some(why) => widgets::footnote(&mut c, t, f, list.bottom, l.pick(why)),
+            None => list.bottom,
+        };
+        return Frame::new(t, fit(c, t, y), out, title, top);
+    }
+    let installed = store.installed.as_ref().expect("a store that serves modules has a solution");
+    let solution = match &installed.version {
+        Some(version) => format!("{} {version}", installed.solution.name()),
+        None => installed.solution.name().to_string(),
+    };
+    let y = widgets::section_first(&mut c, t, f, top, &solution);
+    // Each module is a card of its own: what it is, how the solution serves
+    // it, and the switch and button that change it, with no page behind it.
+    let subs: Vec<String> = store.modules.iter().map(module_sub).collect();
+    let tags: Vec<Vec<(&str, Rgba)>> = store
+        .modules
+        .iter()
+        .map(|m| match (m.removing, m.disabled) {
+            (true, _) => vec![(l.pick(texts::root_modules::TO_REMOVE), t.pal.danger)],
+            (false, true) => vec![(l.pick(texts::root_modules::LEFT_OUT), t.pal.value)],
+            (false, false) => Vec::new(),
+        })
+        .collect();
+    let actions: Vec<&str> =
+        store.modules.iter().map(|m| l.pick(if m.removing { texts::common::CANCEL } else { texts::root_modules::REMOVED })).collect();
+    let cards: Vec<widgets::ModuleCard> = store
+        .modules
+        .iter()
+        .enumerate()
+        .map(|(i, m)| widgets::ModuleCard {
+            name: &m.name,
+            sub: &subs[i],
+            description: m.description.as_deref(),
+            tags: &tags[i],
+            id: &m.id,
+            served: !m.disabled,
+            action: actions[i],
+            undo: m.removing,
+        })
+        .collect();
+    let cards = widgets::module_cards(&mut c, t, f, y, &cards);
+    out.extend(hits(&cards.switches, &(0..store.modules.len()).map(Action::ModuleServed).collect::<Vec<_>>()));
+    out.extend(hits(&cards.actions, &(0..store.modules.len()).map(Action::ModuleRemoved).collect::<Vec<_>>()));
+    // A zip is picked from a place as it is on the install page: the same
+    // section, the same titles, icons and notes, with the module installer
+    // behind them. The places run outside in, as they do there.
+    let y = widgets::section(&mut c, t, f, cards.bottom + t.m.card_gap, l.pick(texts::install::WAYS));
+    // The places run as on the install page: internal storage, the shared
+    // card, then a drive. The notes name the module a zip becomes, as the
+    // install page names the package it installs.
+    let storage = if s.data.storage_open() {
+        l.pick(texts::root_modules::CHOOSE_IN_STORAGE)
+    } else if s.data == Data::Erased {
+        l.pick(texts::data::ERASED)
+    } else {
+        l.pick(texts::decrypt::NEEDED)
+    };
+    let usb = l.pick(match &s.usb_drive {
+        Some(UsbDrive::Shown) => texts::root_modules::CHOOSE_ON_USB_DRIVE,
+        Some(UsbDrive::Unreadable(_)) => texts::usb_drive::UNREADABLE,
+        None => texts::usb_drive::WANTED,
+    });
+    let mut install_rows = vec![Row::new(install_title(l, Source::File(Place::Storage))).icon(BLUE, Icon::Phone).subtitle(storage)];
+    let mut install_actions = vec![Action::ModuleFile(Place::Storage)];
+    // The virtual SD card's files are open as the pages come up, without the
+    // screen lock that internal storage needs.
+    if s.place_open(Place::VirtualSd) {
+        let shared = l.pick(texts::root_modules::CHOOSE_IN_VIRTUAL_SD);
+        install_rows.push(Row::new(install_title(l, Source::File(Place::VirtualSd))).icon(BLUE, Icon::Mount).subtitle(shared));
+        install_actions.push(Action::ModuleFile(Place::VirtualSd));
+    }
+    install_rows.push(Row::new(install_title(l, Source::File(Place::UsbDrive))).icon(PURPLE, Icon::UsbDrive).subtitle(usb));
+    install_actions.push(Action::ModuleFile(Place::UsbDrive));
+    let install = widgets::list(&mut c, t, f, y, &install_rows);
+    out.extend(hits(&install.rows, &install_actions));
+    let (label, danger) = confirm_label(Confirm::DisableModules, s);
+    let track = widgets::confirm(&mut c, t, f, install.bottom + t.m.dp(24.0), label, danger, s.confirm);
+    out.push(Hit { rect: track, action: Action::Confirm(Confirm::DisableModules) });
+    let y = widgets::footnote(&mut c, t, f, track.y + track.h, l.pick(texts::root_modules::DISABLE_ALL_NOTE));
+    Frame::new(t, fit(c, t, y), out, title, top)
+}
+
+/// What a module's card says under its name, in the monospaced face: its
+/// version and author where it has them, and how much room it takes.
+fn module_sub(m: &Module) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if let Some(version) = &m.version {
+        parts.push(version.clone());
+    }
+    if let Some(author) = &m.author {
+        parts.push(author.clone());
+    }
+    parts.push(fmt::bytes(m.size));
+    parts.join(", ")
+}
+
+/// Installing a module from the zip chosen: what it will do and a swipe to
+/// do it, then the files unpacked and what the module's script says, and how
+/// it ended.
+pub fn module_install(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut c = long_page(cx);
+    let (mut out, mut rows) = (Vec::new(), None);
+    let top = t.m.content_top;
+    let Some(job) = &s.module_job else { unreachable!("the page of installing a module shows one") };
+    let bottom = match &job.stage {
+        ModuleStage::Ready => {
+            let facts = [(l.pick(texts::files::NAME), job.name.clone())];
+            let y = widgets::info_card(&mut c, t, f, top, &facts);
+            let y = widgets::paragraph(&mut c, t, f, y, l.pick(texts::root_modules::WHAT));
+            let y = widgets::paragraph(&mut c, t, f, y, l.pick(texts::root_modules::CAUTION));
+            let y = widgets::section(&mut c, t, f, y, l.pick(texts::common::OPTIONS));
+            let script = Row::new(l.pick(texts::root_modules::RUN_SCRIPT))
+                .subtitle(l.pick(texts::root_modules::RUN_SCRIPT_NOTE))
+                .trail(Trail::Switch(job.script));
+            let list = widgets::list(&mut c, t, f, y, &[script]);
+            out.extend(hits(&list.rows, &[Action::ModuleScript]));
+            let (label, danger) = confirm_label(Confirm::InstallModule, s);
+            let track = widgets::confirm(&mut c, t, f, list.bottom + t.m.dp(24.0), label, danger, s.confirm);
+            out.push(Hit { rect: track, action: Action::Confirm(Confirm::InstallModule) });
+            track.y + track.h
+        }
+        ModuleStage::Unpacking { done, total } => {
+            // The script's own last line says what it is at, and until it
+            // says anything, that the module is being unpacked.
+            let (heading, detail) = match job.output.last() {
+                Some(said) => (l.pick(texts::root_modules::INSTALLING), said.clone()),
+                None => (l.pick(texts::root_modules::UNPACKING), l.pick(texts::installing::GETTING_READY).to_string()),
+            };
+            let share = (*total > 0).then(|| *done as f32 / *total as f32);
+            let y = widgets::progress_card(&mut c, t, f, top, heading, &detail, share);
+            let label = l.pick(if job.stopping { texts::common::STOPPING } else { texts::common::STOP });
+            let list = widgets::list(&mut c, t, f, y + t.m.card_gap, &[Row::new(label).trail(Trail::None)]);
+            if !job.stopping {
+                out.extend(hits(&list.rows, &[Action::StopModuleInstall]));
+            }
+            script_lines(&mut c, cx, list.bottom + t.m.card_gap, &mut rows, &job.output)
+        }
+        ModuleStage::Done => {
+            let row = Row::new(l.pick(texts::root_modules::INSTALLED)).icon(GREEN, Icon::Install).trail(Trail::None);
+            let list = widgets::list(&mut c, t, f, top, &[row]);
+            let y = widgets::footnote(&mut c, t, f, list.bottom, l.pick(texts::root_modules::SERVED));
+            let y = script_lines(&mut c, cx, y, &mut rows, &job.output);
+            let done = widgets::list(&mut c, t, f, y + t.m.card_gap, &[Row::new(l.pick(texts::common::DONE)).trail(Trail::None)]);
+            out.extend(hits(&done.rows, &[Action::Back]));
+            done.bottom
+        }
+        ModuleStage::Stopped | ModuleStage::Failed(_) => {
+            let failed = matches!(job.stage, ModuleStage::Failed(_));
+            let heading = l.pick(if failed { texts::root_modules::FAILED } else { texts::common::STOPPED });
+            let row = Row::new(heading).icon(if failed { RED } else { ORANGE }, Icon::Install).trail(Trail::None);
+            let list = widgets::list(&mut c, t, f, top, &[row]);
+            let y = match &job.stage {
+                ModuleStage::Failed(why) => widgets::footnote(&mut c, t, f, list.bottom, why),
+                _ => list.bottom,
+            };
+            let y = script_lines(&mut c, cx, y, &mut rows, &job.output);
+            let done = widgets::list(&mut c, t, f, y + t.m.card_gap, &[Row::new(l.pick(texts::common::DONE)).trail(Trail::None)]);
+            out.extend(hits(&done.rows, &[Action::Back]));
+            done.bottom
+        }
+    };
+    Frame { back: job.stage.ended(), rows, ..Frame::new(t, fit(c, t, bottom), out, l.pick(texts::root_modules::INSTALL), top) }
+}
+
 /// Work on whole partitions: each partition and where it stands, what the
 /// program said of the last, and once it has ended, how. What the system
 /// asked for leaves on its own once it went through every partition, and
@@ -2562,7 +2874,7 @@ pub fn part_work(cx: &Ctx) -> Frame {
         None if work.asked => notes.push(l.pick(leaving).into()),
         None => notes.push(verb.hold_on(l)),
         Some(Err(stop)) => {
-            let (what, detail) = fmt::part_stop(l, stop, &cx.info.codename);
+            let (what, detail) = fmt::part_stop(l, stop, &called(cx));
             notes.push(what);
             notes.extend(detail);
         }
@@ -3178,10 +3490,19 @@ pub fn choose(cx: &Ctx, place: Place) -> Frame {
             unreadable = texts::choose::usb_drive_format(l, why);
             Some((l.pick(texts::usb_drive::UNREADABLE), unreadable.as_str()))
         }
+        // The card is a place only while it is mounted; one taken away as
+        // its page is open says so rather than showing nothing.
+        (Place::VirtualSd, _) if !s.place_open(Place::VirtualSd) => {
+            Some((l.pick(texts::place::VIRTUAL_SD_MISSING), l.pick(texts::place::VIRTUAL_SD_NOTE)))
+        }
         _ => None,
     };
     let empty = l.pick(texts::choose::NONE);
-    listing(cx, s.folder(Screen::Choose(place)), place_name(l, place), absent, empty, Action::ChooseEntry, l.pick(texts::choose::TITLE).into())
+    let title = match s.choosing {
+        Wanted::Package => l.pick(texts::choose::TITLE),
+        Wanted::Module => l.pick(texts::root_modules::CHOOSE),
+    };
+    listing(cx, s.folder(Screen::Choose(place)), place_name(l, place), absent, empty, Action::ChooseEntry, title.into())
 }
 
 /// A folder laid out as the stock file manager lays one out: the path as
@@ -3231,6 +3552,10 @@ pub fn row(screen: Screen, cx: &Ctx, i: usize, c: &mut Canvas) {
             files::row(c, cx.t, cx.f, cx.state.lang, &entries[i], folder.listed, cx.state.zone(), ticked);
         }
         Screen::Installing => widgets::output_row(c, cx.t, cx.f, &cx.state.script_output, i),
+        Screen::ModuleInstall => {
+            let job = cx.state.module_job.as_ref().expect("the page of installing a module shows one");
+            widgets::output_row(c, cx.t, cx.f, &job.output, i)
+        }
         Screen::PartWork => {
             let work = cx.state.part_work.as_ref().expect("the page of partition work shows work");
             widgets::output_row(c, cx.t, cx.f, &work.output, i)

@@ -353,7 +353,9 @@ pub fn update_value(l: Lang, s: &Standing) -> &'static str {
 
 pub fn data(l: Lang, d: &Data) -> &'static str {
     l.pick(match d {
-        Data::Closed | Data::Opening | Data::Failed(_) => texts::data::NOT_MOUNTED,
+        Data::Opening => texts::data::DECRYPTING,
+        Data::Locked { checking: true, .. } => texts::data::DECRYPTING,
+        Data::Closed | Data::Failed(_) => texts::data::NOT_MOUNTED,
         Data::Locked { .. } => texts::data::LOCKED,
         Data::Open => texts::data::DECRYPTED,
         Data::Erased => texts::data::WIPED,
@@ -582,11 +584,11 @@ pub fn item_end(l: Lang, end: &ItemEnd, verb: Verb) -> String {
 }
 
 /// Why work on whole partitions stopped before going through them, on a
-/// phone whose codename is `codename`, and the details behind it when
-/// there are any.
-pub fn part_stop(l: Lang, stop: &PartStop, codename: &str) -> (String, Option<String>) {
+/// phone the pages call `called`, and the details behind it when there are
+/// any.
+pub fn part_stop(l: Lang, stop: &PartStop, called: &str) -> (String, Option<String>) {
     match stop {
-        PartStop::Refused(r) => (erase_request_refusal(l, r, codename), None),
+        PartStop::Refused(r) => (erase_request_refusal(l, r, called), None),
         PartStop::Unmounted(base) => (texts::mount::first_then_retry(l, base), None),
         PartStop::Failed(why) => (l.pick(texts::common::UNEXPECTED).into(), Some(why.clone())),
     }
@@ -876,9 +878,9 @@ fn sent(source: Source) -> bool {
     }
 }
 
-/// Why a package from `source` was not installed, for a phone with this
-/// codename, its dates in `zone`.
-pub fn refusal(l: Lang, r: &Refusal, codename: &str, source: Source, zone: &TimeZone) -> String {
+/// Why a package from `source` was not installed, for a phone the pages
+/// call `called`, its dates in `zone`.
+pub fn refusal(l: Lang, r: &Refusal, called: &str, source: Source, zone: &TimeZone) -> String {
     use texts::install::refused;
     let said = |text: Text| l.pick(text).to_string();
     match (r, sent(source)) {
@@ -890,8 +892,8 @@ pub fn refusal(l: Lang, r: &Refusal, codename: &str, source: Source, zone: &Time
         (Refusal::NotAb(kind), false) if kind.is_empty() => said(refused::UNTYPED_CHOOSE),
         (Refusal::NotAb(kind), true) => refused::not_ab_send(l, kind),
         (Refusal::NotAb(kind), false) => refused::not_ab_choose(l, kind),
-        (Refusal::OtherDevice(devices), _) => refused::other_device(l, devices, codename),
-        (Refusal::OtherSkyward(device), _) => refused::other_skyward(l, device, codename),
+        (Refusal::OtherDevice(devices), _) => refused::other_device(l, devices, called),
+        (Refusal::OtherSkyward(device), _) => refused::other_skyward(l, device, called),
         (Refusal::OtherSerial, _) => said(refused::OTHER_SERIAL),
         (Refusal::Incremental, true) => said(refused::INCREMENTAL_SEND),
         (Refusal::Incremental, false) => said(refused::INCREMENTAL_CHOOSE),
@@ -913,15 +915,15 @@ pub fn refusal(l: Lang, r: &Refusal, codename: &str, source: Source, zone: &Time
 }
 
 /// Why the system's request to erase the partitions it lists was not
-/// carried out, on a phone whose codename is `codename`.
-pub fn erase_request_refusal(l: Lang, r: &Refusal, codename: &str) -> String {
+/// carried out, on a phone the pages call `called`.
+pub fn erase_request_refusal(l: Lang, r: &Refusal, called: &str) -> String {
     use texts::erase_request::refused;
     match r {
         Refusal::Unsigned => l.pick(refused::UNSIGNED).into(),
         Refusal::Unverified => l.pick(refused::UNVERIFIED).into(),
         Refusal::NotBrick(kind) if kind.is_empty() => l.pick(refused::UNTYPED).into(),
         Refusal::NotBrick(kind) => refused::typed(l, kind),
-        Refusal::OtherDevice(devices) => refused::other_device(l, devices, codename),
+        Refusal::OtherDevice(devices) => refused::other_device(l, devices, called),
         Refusal::OtherSerial => l.pick(refused::OTHER_SERIAL).into(),
         Refusal::NoSerial => l.pick(refused::NO_SERIAL).into(),
         other => unreachable!("a request to erase partitions is not refused as {other:?}"),
@@ -942,7 +944,7 @@ pub fn failure(l: Lang, f: &Failure, source: Source) -> (String, Option<String>)
                 (Trouble::Older, _) => failed::OLDER,
                 (Trouble::NoSpace, _) => failed::NO_SPACE,
                 (Trouble::Transfer, Source::Computer | Source::Rescue) => failed::TRANSFER_CABLE,
-                (Trouble::Transfer, Source::File(Place::Storage) | Source::Opened { drive: false } | Source::Asked { .. }) => failed::TRANSFER,
+                (Trouble::Transfer, Source::File(Place::Storage | Place::VirtualSd) | Source::Opened { drive: false } | Source::Asked { .. }) => failed::TRANSFER,
                 (Trouble::Transfer, Source::File(Place::UsbDrive) | Source::Opened { drive: true }) => failed::TRANSFER_DRIVE,
                 (Trouble::Write, _) => failed::WRITE,
                 (Trouble::Verify, _) => failed::VERIFY,
@@ -1129,6 +1131,11 @@ pub fn storage_name(l: Lang) -> &'static str {
     l.pick(texts::transfer::STORAGE_NAME)
 }
 
+/// What a computer is told the virtual SD card is called in file transfer.
+pub fn virtual_sd_name(l: Lang) -> &'static str {
+    l.pick(texts::place::VIRTUAL_SD)
+}
+
 /// File transfer kept internal storage from work that needed it back, as
 /// the system says why.
 pub fn transfer_kept(l: Lang, why: &str) -> String {
@@ -1227,6 +1234,15 @@ mod tests {
     // and the strings its stock About pages print for them.
     // Xiaomi 17 Ultra (nezha, 16 GB + 1 TB): MemTotal from its boot log and
     // the userdata size from `fastboot getvar all`.
+    #[test]
+    fn the_partition_says_it_is_being_opened_while_it_is() {
+        use crate::app::{Data, Keys};
+        assert_eq!(data(HANS, &Data::Opening), "解密中");
+        assert_eq!(data(HANS, &Data::Locked { user: 0, keys: Keys::Digits, checking: true }), "解密中");
+        assert_eq!(data(HANS, &Data::Locked { user: 0, keys: Keys::Digits, checking: false }), "未解密");
+        assert_eq!(data(HANS, &Data::Open), "已解密");
+    }
+
     #[test]
     fn ram_rounds_to_module_size() {
         assert_eq!(ram(15_556_972), "16.0 GB");

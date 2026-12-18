@@ -2123,6 +2123,158 @@ pub fn device_card_active(c: &mut Canvas, t: &Theme, f: &Fonts, top: f32, title:
     Block { bottom: top + h, rows: rects }
 }
 
+// The module cards' layout, in dp: the card's own padding above and below,
+// the gap under its name, between its parts and around its rule, the lines
+// a description is held to, the tags' height, size and room, and the button
+// at its foot.
+const MODULE_PAD: f32 = 18.0;
+const MODULE_PAD_BOTTOM: f32 = 12.0;
+const MODULE_TITLE_GAP: f32 = 12.0;
+const MODULE_PART_GAP: f32 = 6.0;
+const MODULE_SUB_PX: f32 = 10.0;
+const MODULE_DESCRIPTION_PX: f32 = 12.0;
+const MODULE_DESCRIPTION_PITCH: f32 = 16.0;
+const MODULE_DESCRIPTION_LINES: usize = 3;
+const MODULE_TAG_H: f32 = 20.0;
+const MODULE_TAG_PX: f32 = 11.0;
+const MODULE_TAG_PAD: f32 = 7.0;
+const MODULE_TAG_GAP: f32 = 6.0;
+const MODULE_RULE_GAP: f32 = 6.0;
+const MODULE_ACTION_H: f32 = 25.0;
+const MODULE_ACTION_PAD: f32 = 12.0;
+const MODULE_ACTION_PX: f32 = 13.0;
+const MODULE_ID_PX: f32 = 12.0;
+
+/// A module as its own card on the modules page: what it is, what it does,
+/// whether the solution serves it at the next start, and the button that
+/// has it taken away.
+pub struct ModuleCard<'a> {
+    pub name: &'a str,
+    /// The module's version, author and size.
+    pub sub: &'a str,
+    pub description: Option<&'a str>,
+    /// A word in a chip under the description, each in its own colour: the
+    /// module left out, or to be taken away.
+    pub tags: &'a [(&'a str, Rgba)],
+    /// The module's id, at the foot of the card.
+    pub id: &'a str,
+    /// Whether the solution serves it at the next start.
+    pub served: bool,
+    /// What the button at the foot says.
+    pub action: &'a str,
+    /// The button takes the removal back rather than asks for it.
+    pub undo: bool,
+}
+
+/// Where the cards drawn end, and on each of them the switch that serves
+/// the module and the button at its foot.
+pub struct ModuleCards {
+    pub bottom: f32,
+    pub switches: Vec<Rect>,
+    pub actions: Vec<Rect>,
+}
+
+/// The cards of the modules, one under another, as the manager's module
+/// page lays them out: the name with the switch that serves it, the version
+/// and author under it, what the module says of itself, the chips that tell
+/// how it stands, and a rule over the id and the button that takes it away.
+pub fn module_cards(c: &mut Canvas, t: &Theme, f: &Fonts, top: f32, cards: &[ModuleCard]) -> ModuleCards {
+    let m = &t.m;
+    let tone = Tone::page(t);
+    let (card_x, right) = (m.margin, m.w as f32 - m.margin);
+    let w = right - card_x;
+    let x = card_x + m.dp(MODULE_PAD);
+    let room = right - m.dp(MODULE_PAD) - x;
+    let name_px = m.row_title_px;
+    let (name_top, name_bottom) = f.heading.ink(name_px);
+    let name_h = name_bottom - name_top;
+    let (sub_top, sub_bottom) = f.body.ink(m.dp(MODULE_SUB_PX));
+    let sub_h = sub_bottom - sub_top;
+    let (mut switches, mut actions) = (Vec::new(), Vec::new());
+    let mut y = top;
+    for card in cards {
+        // The description on the lines it is held to, the last one ending
+        // short with the rest of it after it.
+        let mut desc: Vec<String> = card
+            .description
+            .map(|text| text.lines().flat_map(|line| wrap(c, &f.body, line, m.dp(MODULE_DESCRIPTION_PX), room)).collect())
+            .unwrap_or_default();
+        let held = desc.len() > MODULE_DESCRIPTION_LINES;
+        if held {
+            let mut last = desc.split_off(MODULE_DESCRIPTION_LINES - 1).join(" ");
+            last.push('…');
+            desc.push(last);
+        }
+        let tags_w: Vec<f32> = card
+            .tags
+            .iter()
+            .map(|(tag, _)| c.text_width(&f.body, tag, m.dp(MODULE_TAG_PX)) + m.dp(MODULE_TAG_PAD * 2.0))
+            .collect();
+        let mut h = m.dp(MODULE_PAD) + name_h + m.dp(MODULE_TITLE_GAP) + sub_h;
+        if !desc.is_empty() {
+            h += m.dp(MODULE_PART_GAP) + m.dp(MODULE_DESCRIPTION_PITCH) * desc.len() as f32;
+        }
+        if !card.tags.is_empty() {
+            h += m.dp(MODULE_PART_GAP) + m.dp(MODULE_TAG_H);
+        }
+        h += m.dp(MODULE_RULE_GAP * 2.0 + MODULE_ACTION_H + MODULE_PAD_BOTTOM) + m.dp(0.5);
+        c.fill_round_rect(card_x, y, w, h, m.card_radius, tone.card);
+
+        let mut cy = y + m.dp(MODULE_PAD);
+        // The name, greyed while the solution leaves the module out, with
+        // the switch centred on it.
+        let name_ink = if card.served { tone.text } else { tone.sub };
+        c.text_top(&f.heading, card.name, x, cy, name_px, name_ink, Some(room - m.switch_w - m.value_gap));
+        let switch_cy = cy + name_h / 2.0;
+        switch(c, t, right - m.dp(MODULE_PAD), switch_cy, card.served);
+        // The switch's room for a finger, held within the card.
+        let (hit_top, hit_bottom) = ((switch_cy - m.dp(24.0)).max(y), (switch_cy + m.dp(24.0)).min(y + h));
+        switches.push(Rect::new(
+            right - m.dp(MODULE_PAD) - m.switch_w - m.dp(12.0),
+            hit_top,
+            m.switch_w + m.dp(24.0),
+            hit_bottom - hit_top,
+        ));
+        cy += name_h + m.dp(MODULE_TITLE_GAP);
+        c.text_top(&f.body, card.sub, x, cy, m.dp(MODULE_SUB_PX), tone.sub, Some(room));
+        cy += sub_h;
+        if !desc.is_empty() {
+            cy += m.dp(MODULE_PART_GAP);
+            for (k, line) in desc.iter().enumerate() {
+                let max_w = (held && k + 1 == desc.len()).then_some(room);
+                c.text_top(&f.body, line, x, cy + m.dp(MODULE_DESCRIPTION_PITCH) * k as f32, m.dp(MODULE_DESCRIPTION_PX), tone.sub, max_w);
+            }
+            cy += m.dp(MODULE_DESCRIPTION_PITCH) * desc.len() as f32;
+        }
+        if !card.tags.is_empty() {
+            cy += m.dp(MODULE_PART_GAP);
+            let chip_cy = cy + m.dp(MODULE_TAG_H) / 2.0;
+            let mut tx = x;
+            for ((tag, color), tag_w) in card.tags.iter().zip(&tags_w) {
+                c.fill_round_rect(tx, cy, *tag_w, m.dp(MODULE_TAG_H), m.dp(6.0), color.with_alpha(36));
+                let tag_room = *tag_w - m.dp(MODULE_TAG_PAD * 2.0) + m.dp(1.0);
+                c.text_vc(&f.body, tag, tx + m.dp(MODULE_TAG_PAD), chip_cy, m.dp(MODULE_TAG_PX), *color, Some(tag_room));
+                tx += tag_w + m.dp(MODULE_TAG_GAP);
+            }
+            cy += m.dp(MODULE_TAG_H);
+        }
+        // The rule, then the id and the button under it.
+        cy += m.dp(MODULE_RULE_GAP);
+        c.fill_rect(x, cy, room, t.m.dp(0.5), t.pal.track);
+        cy += m.dp(0.5) + m.dp(MODULE_RULE_GAP);
+        let action_px = m.dp(MODULE_ACTION_PX);
+        let action_w = c.text_width(&f.heading, card.action, action_px) + m.dp(MODULE_ACTION_PAD * 2.0);
+        let (action_h, action_x) = (m.dp(MODULE_ACTION_H), right - m.dp(MODULE_PAD) - action_w);
+        let (fill, ink) = if card.undo { (t.pal.badge, t.pal.accent) } else { (t.pal.danger_soft, t.pal.danger) };
+        c.fill_round_rect(action_x, cy, action_w, action_h, action_h / 2.0, fill);
+        c.text_center_in(&f.heading, card.action, action_x + action_w / 2.0, cy + action_h / 2.0, action_px, ink, action_w - m.dp(MODULE_ACTION_PAD));
+        actions.push(Rect::new(action_x - m.dp(8.0), cy - m.dp(7.0), action_w + m.dp(8.0), action_h + m.dp(14.0)));
+        c.text_vc(&f.body, card.id, x, cy + action_h / 2.0, m.dp(MODULE_ID_PX), tone.value, Some(action_x - x - m.dp(8.0)));
+        y += h + m.card_gap;
+    }
+    ModuleCards { bottom: (y - m.card_gap).max(top), switches, actions }
+}
+
 pub fn switch(c: &mut Canvas, t: &Theme, right: f32, cy: f32, on: bool) {
     let m = &t.m;
     let (w, h, k) = (m.switch_w, m.switch_h, m.knob);
@@ -3882,5 +4034,41 @@ mod tests {
             let small: Vec<(String, f32)> = crate::canvas::take_watched().smaller.into_iter().filter(|(_, part)| *part < 0.7).collect();
             assert!(small.is_empty(), "too long for their place in {l:?}: {small:?}");
         }
+    }
+
+    #[test]
+    fn a_module_card_holds_its_description_to_three_lines_and_grows_with_its_parts() {
+        let t = Theme::light(1200, 2608, 3.0);
+        let f = crate::font::bundled();
+        let mut c = Canvas::filled(1200, 2608, t.pal.bg);
+        fn card<'a>(description: Option<&'a str>, tags: &'a [(&'a str, Rgba)]) -> ModuleCard<'a> {
+            ModuleCard {
+                name: "Busybox for Android",
+                sub: "1.36.1, osm0sis, 2.4MB",
+                description,
+                tags,
+                id: "busybox",
+                served: true,
+                action: "Remove",
+                undo: false,
+            }
+        }
+        let top = 100.0;
+        let plain = module_cards(&mut c, &t, &f, top, &[card(None, &[])]);
+        let long = "The Swiss army knife of embedded Linux, built for Android and served over the system. ".repeat(8);
+        let held = module_cards(&mut c, &t, &f, top, &[card(Some(&long), &[])]);
+        assert_eq!((plain.switches.len(), plain.actions.len()), (1, 1), "the switch that serves it and the button that takes it away");
+        assert!((held.bottom - plain.bottom - (t.m.dp(MODULE_PART_GAP) + t.m.dp(MODULE_DESCRIPTION_PITCH) * 3.0)).abs() < 0.01, "three lines, and no more");
+        let tagged = module_cards(&mut c, &t, &f, top, &[card(None, &[("Left out", t.pal.value)])]);
+        assert!((tagged.bottom - plain.bottom - (t.m.dp(MODULE_PART_GAP) + t.m.dp(MODULE_TAG_H))).abs() < 0.01, "a chip adds its room");
+        // The switch stands at the card's right end, its room for a finger
+        // over the name's line, and the button at its foot, both on the
+        // card.
+        let (switch, action) = (plain.switches[0], plain.actions[0]);
+        let (ink_top, ink_bottom) = f.heading.ink(t.m.row_title_px);
+        let switch_cy = top + t.m.dp(MODULE_PAD) + (ink_bottom - ink_top) / 2.0;
+        assert!(switch.y <= switch_cy && switch_cy <= switch.y + switch.h, "the switch's room over the name");
+        assert!(switch.x + switch.w <= t.m.w as f32 - t.m.margin && switch.y >= top && switch.y + switch.h <= plain.bottom);
+        assert!(action.x + action.w <= t.m.w as f32 - t.m.margin && action.y >= top && action.y + action.h <= plain.bottom);
     }
 }

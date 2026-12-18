@@ -8,6 +8,24 @@ impl App {
         let l = self.state.lang;
         match action {
             Action::Open(s) => {
+                // A place opened from its own page chooses a package; the
+                // modules page opens one for a module itself.
+                if matches!(s, Screen::Choose(_)) {
+                    self.state.choosing = Wanted::Package;
+                }
+                // The modules are read from the data partition, so while it
+                // is closed the page that opens it stands in, and the
+                // modules open once it has.
+                if s == Screen::Modules && !self.state.modules_reachable() {
+                    self.state.decrypt_after = Some(Screen::Modules);
+                    self.open(Screen::Decrypt);
+                    return self.arrive_at(Screen::Decrypt);
+                }
+                // Opened by its own row, the partition's page opens the
+                // partition and nothing else.
+                if s == Screen::Decrypt {
+                    self.state.decrypt_after = None;
+                }
                 if s == Screen::Search && self.screen() == Screen::Home && !self.split_active() {
                     // The bar moves up from where it stands unfolded: a
                     // page easing there for the keys gets there at once.
@@ -23,6 +41,9 @@ impl App {
             }
             Action::OpenData => return self.open_data(),
             Action::Skip => {
+                if self.screen() == Screen::Decrypt {
+                    self.state.decrypt_after = None;
+                }
                 if self.stack.len() > self.min_stack() {
                     self.leave(true);
                     self.stack.pop();
@@ -78,6 +99,7 @@ impl App {
                     Switch::Compress => &mut self.state.compress,
                     Switch::Verify => &mut self.state.verify,
                     Switch::Signature => &mut self.state.check_signature,
+                    Switch::SkipDeviceCheck => &mut self.state.skip_device_check,
                     Switch::KeepRecovery => &mut self.state.keep_recovery,
                     Switch::ShowPassword => &mut self.state.show_password,
                     Switch::KeepBackups => &mut self.state.keep_backups,
@@ -100,6 +122,76 @@ impl App {
                 let row = &self.state.mounts.as_ref().expect("a partition toggled is one the page lists")[i];
                 let base = row.base.clone();
                 return vec![if row.mounted { Effect::Unmount(base) } else { Effect::Mount(base) }];
+            }
+            // The switch moves at once; the runtime then tells how the
+            // solution took to it, and the page is read again.
+            Action::ModuleServed(i) => {
+                let Some(module) = self.module_mut(i) else { return Vec::new() };
+                module.disabled.toggle();
+                let (id, served) = (module.id.clone(), !module.disabled);
+                self.refresh();
+                return vec![Effect::SetModuleServed { id, served }];
+            }
+            Action::ModuleRemoved(i) => {
+                let Some(module) = self.module_mut(i) else { return Vec::new() };
+                module.removing.toggle();
+                let (id, removed) = (module.id.clone(), module.removing);
+                self.refresh();
+                return vec![Effect::SetModuleRemoved { id, removed }];
+            }
+            // A zip is chosen in internal storage or on the virtual SD card,
+            // as a package is on the install page, and installed as a module
+            // rather than a package. Internal storage waits on the owner's
+            // screen lock: the decrypt page opens it first.
+            Action::ModuleFile(Place::Storage) if !self.state.data.storage_open() => return self.act(Action::Open(Screen::Decrypt), now),
+            Action::ModuleFile(place) if !self.state.place_open(place) => {}
+            Action::ModuleFile(place) => {
+                self.state.choosing = Wanted::Module;
+                self.open(Screen::Choose(place));
+                return self.arrive_at(Screen::Choose(place));
+            }
+            // The screen lock typed now may be kept for the starts to come;
+            // turned off, the one kept is taken away.
+            Action::Remember => {
+                self.state.keep_lock.toggle();
+                let keep = self.state.keep_lock;
+                let kept = self.state.kept_lock;
+                self.refresh();
+                if !keep && kept {
+                    return vec![Effect::ForgetSecret];
+                }
+            }
+            // What the settings take away is taken away here; with nothing
+            // kept, the row says so and takes nothing away.
+            Action::ForgetWifi => {
+                if self.state.saved.all().is_empty() {
+                    self.say(l.pick(texts::settings::NO_WIFI), now);
+                    return Vec::new();
+                }
+                self.set_saved(SavedNetworks::default());
+                self.say(l.pick(texts::settings::WIFI_DELETED), now);
+            }
+            Action::ForgetKept => {
+                if !self.state.kept_lock {
+                    self.say(l.pick(texts::settings::NO_LOCK), now);
+                    return Vec::new();
+                }
+                self.state.keep_lock = false;
+                self.refresh();
+                return vec![Effect::ForgetSecret];
+            }
+            Action::ModuleScript => {
+                if let Some(job) = self.state.module_job.as_mut().filter(|job| job.stage == ModuleStage::Ready) {
+                    job.script.toggle();
+                    self.refresh();
+                }
+            }
+            Action::StopModuleInstall => {
+                if let Some(job) = self.state.module_job.as_mut().filter(|job| job.stage.running() && !job.stopping) {
+                    job.stopping = true;
+                    self.refresh();
+                    return vec![Effect::StopModuleInstall];
+                }
             }
             Action::RebootTarget(i) => {
                 self.state.reboot = i;
@@ -457,7 +549,15 @@ impl App {
                         self.state.folder_mut(screen).leave(scroll);
                         return vec![Effect::ReadPlace(place, path)];
                     }
-                    FileKind::File | FileKind::Link { folder: false, .. } => return self.install_file(place, path, entry.size, now),
+                    FileKind::File | FileKind::Link { folder: false, .. } => {
+                        return match self.state.choosing {
+                            Wanted::Package => self.install_file(place, path, entry.size, now),
+                            Wanted::Module => {
+                                self.module_chosen(place, path, entry.name.clone());
+                                Vec::new()
+                            }
+                        };
+                    }
                     FileKind::Special => unreachable!("a place lists no special files"),
                 }
             }
@@ -891,6 +991,7 @@ impl App {
                         (Place::Storage, _) => DECRYPT_FIRST,
                         (Place::UsbDrive, Some(UsbDrive::Unreadable(_))) => USB_DRIVE_UNREADABLE,
                         (Place::UsbDrive, _) => USB_DRIVE_WANTED,
+                        (Place::VirtualSd, _) => texts::place::VIRTUAL_SD_MISSING,
                     })
                 };
                 let (name, note) = (s.backup_name.clone(), s.backup_note.clone());
@@ -990,6 +1091,24 @@ impl App {
                     fx.push(Effect::InstallSystem { size: choice.sizes[choice.size] });
                     self.state.install = Install::Systeming { name: choice.name.clone(), stage: None };
                     self.refresh();
+                }
+            }
+            // Every switch on the page moves at once, and the runtime then
+            // leaves them all out of the next start and reads them again.
+            Confirm::DisableModules => {
+                let Some(rows) = self.state.modules.as_mut().and_then(|read| read.as_mut().ok()) else { return fx };
+                for module in &mut rows.modules {
+                    module.disabled = true;
+                }
+                self.refresh();
+                fx.push(Effect::DisableModules);
+            }
+            // The zip chosen is unpacked, and the page follows it from the
+            // first file on.
+            Confirm::InstallModule => {
+                if let Some(job) = self.state.module_job.as_ref().filter(|job| job.stage == ModuleStage::Ready) {
+                    fx.push(Effect::InstallModule { place: job.place, path: job.path.clone(), script: job.script });
+                    self.module_install_started();
                 }
             }
         }

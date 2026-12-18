@@ -128,6 +128,72 @@ pub struct Storage {
     pub description: String,
 }
 
+/// How far apart the handles of two storages are. Every object handle names
+/// one storage only, even when several are offered in one session.
+const HANDLE_STEP: u32 = 1 << 20;
+
+/// One of the storages offered, with the id and handles the computer knows
+/// it by, and the entries read from it so far.
+struct Offered {
+    id: u32,
+    description: String,
+    store: Store,
+}
+
+/// The storages offered at once. The first keeps the id and the handles the
+/// computer knew when there was only one; the others follow it.
+#[derive(Default)]
+struct Stores(Vec<Offered>);
+
+impl Stores {
+    fn set(&mut self, storages: Vec<Storage>) -> io::Result<()> {
+        let mut offered = Vec::with_capacity(storages.len());
+        for (i, storage) in storages.into_iter().enumerate() {
+            offered.push(Offered {
+                id: STORAGE_ID + i as u32,
+                description: storage.description,
+                store: Store::new_at(storage.top, 1 + i as u32 * HANDLE_STEP)?,
+            });
+        }
+        self.0 = offered;
+        Ok(())
+    }
+
+    fn ids(&self) -> Vec<u32> {
+        self.0.iter().map(|s| s.id).collect()
+    }
+
+    fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    fn by_id(&self, id: u32) -> Option<&Offered> {
+        self.0.iter().find(|s| s.id == id)
+    }
+
+    fn by_id_mut(&mut self, id: u32) -> Option<&mut Offered> {
+        self.0.iter_mut().find(|s| s.id == id)
+    }
+
+    fn by_handle(&self, h: u32) -> Option<&Offered> {
+        let s = self.0.get((h.checked_sub(1)? / HANDLE_STEP) as usize)?;
+        s.store.contains(h).then_some(s)
+    }
+
+    fn by_handle_mut(&mut self, h: u32) -> Option<&mut Offered> {
+        let i = (h.checked_sub(1)? / HANDLE_STEP) as usize;
+        self.0.get_mut(i).filter(|s| s.store.contains(h))
+    }
+
+    fn all(&self) -> &[Offered] {
+        &self.0
+    }
+
+    fn all_mut(&mut self) -> impl Iterator<Item = &mut Offered> {
+        self.0.iter_mut()
+    }
+}
+
 /// What goes to the computer after a command: data, if the operation has
 /// any, then the response.
 #[derive(Debug)]
@@ -228,9 +294,8 @@ struct Editing {
 pub struct Responder {
     device: Device,
     zone: TimeZone,
-    offered: Option<Storage>,
-    /// The storage's entries, while a session is open with it.
-    store: Option<Store>,
+    /// The storages offered, each with the entries read from it so far.
+    stores: Stores,
     session: Option<u32>,
     sending: Option<Sending>,
     editing: HashMap<u32, Editing>,
@@ -247,6 +312,8 @@ struct Object {
     name: OsString,
     folder: bool,
     parent: u32,
+    /// The storage whose handle named it.
+    storage: u32,
     meta: fs::Metadata,
     relative: PathBuf,
 }
@@ -282,8 +349,7 @@ impl Responder {
         Responder {
             device,
             zone,
-            offered: None,
-            store: None,
+            stores: Stores::default(),
             session: None,
             sending: None,
             editing: HashMap::new(),
@@ -299,25 +365,25 @@ impl Responder {
         self.zone = zone;
     }
 
-    /// Offer `storage`, or none: whatever is under way in the storage
-    /// offered so far ends, and an open session is told. The entries of a
-    /// storage keep their handles while it is offered, from one session,
-    /// and one connection, to the next.
-    pub fn offer(&mut self, storage: Option<Storage>) -> io::Result<Vec<Event>> {
-        let had = self.offered.is_some();
+    /// Offer these storages, or none: whatever was under way in the ones
+    /// offered before ends, and an open session is told of each that came
+    /// and went. The entries of a storage keep their handles while it is
+    /// offered, from one session, and one connection, to the next.
+    pub fn offer(&mut self, storages: Vec<Storage>) -> io::Result<Vec<Event>> {
+        let was = self.stores.ids();
         self.sending = None;
         self.editing.clear();
-        self.store = storage.as_ref().map(|s| Store::new(s.top.clone())).transpose()?;
-        self.offered = storage;
+        self.stores.set(storages)?;
+        let now = self.stores.ids();
         let mut told = Vec::new();
         if self.session.is_none() {
             return Ok(told);
         }
-        if had {
-            told.push(Event { code: event::STORE_REMOVED, param: STORAGE_ID });
+        for id in was {
+            told.push(Event { code: event::STORE_REMOVED, param: id });
         }
-        if self.offered.is_some() {
-            told.push(Event { code: event::STORE_ADDED, param: STORAGE_ID });
+        for id in now {
+            told.push(Event { code: event::STORE_ADDED, param: id });
         }
         Ok(told)
     }
@@ -327,17 +393,16 @@ impl Responder {
         self.close();
     }
 
-    /// What to wait on for changes other programs make to the storage.
+    /// What to wait on for changes other programs make to the storages.
     pub fn fd(&self) -> Option<RawFd> {
-        self.store.as_ref().and_then(Store::fd)
+        self.stores.all().iter().find_map(|s| s.store.fd())
     }
 
     /// What other programs changed in the folders the computer has read,
     /// as events for an open session; with none open, the entries follow
-    /// the changes all the same.
+    /// the changes all the same. Handles are distinct across storages.
     pub fn changes(&mut self) -> Vec<Event> {
-        let Some(store) = &mut self.store else { return Vec::new() };
-        let changes = store.changes();
+        let changes: Vec<Change> = self.stores.all_mut().flat_map(|s| s.store.changes()).collect();
         let told: Vec<Event> = changes
             .into_iter()
             .map(|change| match change {
@@ -441,8 +506,8 @@ impl Responder {
         {
             reply.why = Some(format!("{}; then delete {}: {e}", reply.why.take().unwrap_or_default(), sending.path.display()));
         }
-        if let Some(store) = &mut self.store {
-            store.remove(sending.handle);
+        if let Some(store) = self.stores.by_handle_mut(sending.handle) {
+            store.store.remove(sending.handle);
         }
         failed
     }
@@ -488,9 +553,9 @@ impl Responder {
             op::GET_OBJECT_PROP_DESC => object_prop_desc(cmd),
             _ if self.session.is_none() => Reply::code(response::SESSION_NOT_OPEN),
             op::GET_STORAGE_IDS => {
-                let ids: &[u32] = if self.offered.is_some() { &[STORAGE_ID] } else { &[] };
+                let ids = self.stores.ids();
                 let mut w = Writer::new();
-                w.u32s(ids);
+                w.u32s(&ids);
                 Reply::dataset(w)
             }
             op::GET_STORAGE_INFO => self.storage_info(cmd),
@@ -506,7 +571,7 @@ impl Responder {
             op::GET_NUM_OBJECTS => self.object_handles(cmd, true),
             op::GET_OBJECT_REFERENCES => match cmd.take::<1>() {
                 None => Reply::code(response::INVALID_PARAMETER),
-                Some([h]) => match self.store.as_ref().is_some_and(|s| s.contains(h)) {
+                Some([h]) => match self.stores.by_handle(h).is_some() {
                     false => Reply::code(response::INVALID_OBJECT_HANDLE),
                     true => {
                         let mut w = Writer::new();
@@ -617,12 +682,18 @@ impl Responder {
 
     fn storage_info(&self, cmd: &Command) -> Reply {
         let Some([id]) = cmd.take::<1>() else { return Reply::code(response::INVALID_PARAMETER) };
-        let Some(s) = self.offered.as_ref().filter(|_| id == STORAGE_ID) else { return Reply::code(response::INVALID_STORAGE_ID) };
+        let s = if id == 0 || id == 0xFFFF_FFFF {
+            self.stores.all().first()
+        } else {
+            self.stores.by_id(id)
+        };
+        let Some(s) = s else { return Reply::code(response::INVALID_STORAGE_ID) };
+        let top = s.store.top();
         // What is free is what is free for files other than the system's
         // own.
-        let (total, free) = match mount::space(&s.top) {
+        let (total, free) = match mount::space(top) {
             Ok(room) => (room.total, room.available),
-            Err(e) => return Reply::failed(response::GENERAL_ERROR, format!("look at {}: {e}", s.top.display())),
+            Err(e) => return Reply::failed(response::GENERAL_ERROR, format!("look at {}: {e}", top.display())),
         };
         let mut w = Writer::new();
         w.u16(storage::FIXED_RAM).u16(storage::HIERARCHICAL).u16(storage::READ_WRITE);
@@ -630,9 +701,25 @@ impl Responder {
         Reply::dataset(w)
     }
 
-    /// Whether `id` names the storage offered: itself, or every storage.
+    /// Whether `id` names a storage offered: one of theirs, or every one.
     fn storage_named(&self, id: u32) -> bool {
-        self.offered.is_some() && (id == STORAGE_ID || id == 0 || id == 0xFFFF_FFFF)
+        !self.stores.is_empty() && (id == 0 || id == 0xFFFF_FFFF || self.stores.by_id(id).is_some())
+    }
+
+    /// The storages a request names: the one whose id or folder it gives,
+    /// or every one where the computer asks for all storages.
+    fn chosen_storages(&self, id: u32, parent: u32) -> Result<Vec<usize>, Reply> {
+        let all = self.stores.all();
+        let by_parent = (parent != 0 && parent != PARENT_ROOT)
+            .then(|| all.iter().position(|s| s.store.contains(parent)).ok_or(Reply::code(response::INVALID_OBJECT_HANDLE)))
+            .transpose()?;
+        let chosen = match by_parent {
+            Some(i) if id == 0 || id == 0xFFFF_FFFF || all[i].id == id => vec![i],
+            Some(_) => return Err(Reply::code(response::INVALID_STORAGE_ID)),
+            None if id == 0 || id == 0xFFFF_FFFF => (0..all.len()).collect(),
+            None => vec![all.iter().position(|s| s.id == id).ok_or(Reply::code(response::INVALID_STORAGE_ID))?],
+        };
+        Ok(chosen)
     }
 
     /// The handles GetObjectHandles asks for, or how many: in the top
@@ -642,18 +729,28 @@ impl Responder {
         if !self.storage_named(id) {
             return Reply::code(response::INVALID_STORAGE_ID);
         }
-        let store = self.store.as_mut().expect("a session with a storage follows it");
-        let found = match parent {
-            0 => store.descendants(TOP),
-            PARENT_ROOT => store.children(TOP),
-            folder => store.children(folder),
+        let chosen = match self.chosen_storages(id, parent) {
+            Ok(chosen) => chosen,
+            Err(reply) => return reply,
         };
-        let mut handles = match found {
-            Ok(handles) => handles,
-            Err(e) => return store_failed(e, response::INVALID_PARENT_OBJECT),
-        };
+        let mut handles = Vec::new();
+        for i in chosen {
+            let store = &mut self.stores.all_mut().nth(i).expect("a chosen storage is offered").store;
+            let found = match parent {
+                0 => store.descendants(TOP),
+                PARENT_ROOT => store.children(TOP),
+                folder => store.children(folder),
+            };
+            match found {
+                Ok(found) => handles.extend(found),
+                Err(e) => return store_failed(e, response::INVALID_PARENT_OBJECT),
+            }
+        }
         if wanted != 0 {
-            handles.retain(|&h| u32::from(formats::of(store.name(h).unwrap_or_default(), store.is_folder(h))) == wanted);
+            handles.retain(|&h| {
+                let Some(s) = self.stores.by_handle(h) else { return false };
+                u32::from(formats::of(s.store.name(h).unwrap_or_default(), s.store.is_folder(h))) == wanted
+            });
         }
         if count {
             return Reply::ok().params(&[handles.len() as u32]);
@@ -665,13 +762,14 @@ impl Responder {
 
     /// The object `h` as it is on the disk.
     fn object(&self, h: u32) -> Result<Object, Reply> {
-        let store = self.store.as_ref().ok_or_else(|| Reply::code(response::INVALID_OBJECT_HANDLE))?;
+        let offered = self.stores.by_handle(h).ok_or_else(|| Reply::code(response::INVALID_OBJECT_HANDLE))?;
+        let store = &offered.store;
         let (Some(path), Some(name), Some(parent)) = (store.path(h), store.name(h), store.parent(h)) else {
             return Err(Reply::code(response::INVALID_OBJECT_HANDLE));
         };
         let meta = fs::metadata(&path).map_err(|e| Reply::failed(response::INVALID_OBJECT_HANDLE, format!("look at {}: {e}", path.display())))?;
         let relative = store.relative(h).expect("a known entry has a path");
-        Ok(Object { name: name.to_os_string(), folder: store.is_folder(h), parent, meta, relative })
+        Ok(Object { name: name.to_os_string(), folder: store.is_folder(h), parent, storage: offered.id, meta, relative })
     }
 
     fn object_info(&self, cmd: &Command) -> Reply {
@@ -682,7 +780,7 @@ impl Responder {
         };
         let modified = time::format(o.meta.mtime(), &self.zone);
         let mut w = Writer::new();
-        w.u32(STORAGE_ID).u16(o.format()).u16(0).u32(u32::try_from(o.size()).unwrap_or(u32::MAX));
+        w.u32(o.storage).u16(o.format()).u16(0).u32(u32::try_from(o.size()).unwrap_or(u32::MAX));
         // No thumbnail, and no image size, colour depth or sequence.
         w.u16(0).u32(0).u32(0).u32(0).u32(0).u32(0).u32(0);
         w.u32(o.parent).u16(if o.folder { 1 } else { 0 }).u32(0).u32(0);
@@ -717,7 +815,7 @@ impl Responder {
         if o.folder {
             return Err(Reply::failed(response::INVALID_OBJECT_HANDLE, format!("object {h} is a folder")));
         }
-        let path = self.store.as_ref().and_then(|s| s.path(h)).expect("a known object has a path");
+        let path = self.stores.by_handle(h).and_then(|s| s.store.path(h)).expect("a known object has a path");
         let file = File::open(&path).map_err(|e| Reply::failed(access_failed(&e), format!("open {}: {e}", path.display())))?;
         let size = file.metadata().map_err(|e| Reply::failed(response::GENERAL_ERROR, e))?.len();
         let length = most.min(size.saturating_sub(offset));
@@ -741,7 +839,7 @@ impl Responder {
     /// One property's value, in the type its description gives.
     fn prop_value(&self, w: &mut Writer, o: &Object, code: u16) {
         match code {
-            prop::STORAGE_ID => w.u32(STORAGE_ID),
+            prop::STORAGE_ID => w.u32(o.storage),
             prop::OBJECT_FORMAT => w.u16(o.format()),
             prop::PROTECTION_STATUS => w.u16(0),
             prop::OBJECT_SIZE => w.u64(o.size()),
@@ -773,19 +871,27 @@ impl Responder {
         if depth > 1 {
             return Reply::code(response::SPECIFICATION_BY_DEPTH_UNSUPPORTED);
         }
-        let Some(store) = self.store.as_mut() else { return Reply::code(response::INVALID_OBJECT_HANDLE) };
-        let mut handles = Vec::new();
-        let listed = match h {
-            0xFFFF_FFFF => store.descendants(TOP),
-            0 => store.children(TOP),
-            _ if !store.contains(h) => return Reply::code(response::INVALID_OBJECT_HANDLE),
-            _ if depth == 1 => store.children(h),
-            _ => Ok(Vec::new()),
+        let chosen: Vec<usize> = if h == 0 || h == 0xFFFF_FFFF {
+            (0..self.stores.all().len()).collect()
+        } else {
+            let Some(offered) = self.stores.by_handle(h) else { return Reply::code(response::INVALID_OBJECT_HANDLE) };
+            vec![(offered.id - STORAGE_ID) as usize]
         };
-        match listed {
-            Ok(found) => handles.extend(found),
-            Err(store::Error::NotFolder) => {}
-            Err(e) => return store_failed(e, response::INVALID_OBJECT_HANDLE),
+        let mut handles = Vec::new();
+        for i in chosen {
+            let store = &mut self.stores.all_mut().nth(i).expect("a chosen storage is offered").store;
+            let listed = match h {
+                0xFFFF_FFFF => store.descendants(TOP),
+                0 => store.children(TOP),
+                _ if !store.contains(h) => continue,
+                _ if depth == 1 => store.children(h),
+                _ => Ok(Vec::new()),
+            };
+            match listed {
+                Ok(found) => handles.extend(found),
+                Err(store::Error::NotFolder) => {}
+                Err(e) => return store_failed(e, response::INVALID_OBJECT_HANDLE),
+            }
         }
         if h != 0 && h != 0xFFFF_FFFF {
             handles.push(h);
@@ -820,11 +926,11 @@ impl Responder {
             return Reply::code(response::OBJECT_PROP_NOT_SUPPORTED);
         }
         let Some(name) = Reader::new(data).string() else { return Reply::code(response::INVALID_OBJECT_PROP_VALUE) };
-        let store = self.store.as_mut().expect("a known object has a store");
-        let path = store.path(h).expect("a known object has a path");
+        let offered = self.stores.by_handle_mut(h).expect("a known object has a store");
+        let path = offered.store.path(h).expect("a known object has a path");
         match skyward_files::rename(&path, &name) {
             Ok(_) => {
-                store.rename(h, name.into());
+                offered.store.rename(h, name.into());
                 Reply::ok()
             }
             Err(e) => Reply::failed(response::GENERAL_ERROR, format!("{e:#}")),
@@ -833,11 +939,15 @@ impl Responder {
 
     fn send_object_info(&mut self, cmd: &Command, data: &[u8]) -> Reply {
         let Some([id, parent]) = cmd.take::<2>() else { return Reply::code(response::INVALID_PARAMETER) };
-        if !self.storage_named(id) || id == 0xFFFF_FFFF {
+        if id == 0xFFFF_FFFF {
             return Reply::code(response::INVALID_STORAGE_ID);
         }
+        // A computer that sends no storage means the first one, as it did
+        // when there was only one.
+        let id = if id == 0 { STORAGE_ID } else { id };
         let folder = if parent == PARENT_ROOT { TOP } else { parent };
-        let store = self.store.as_mut().expect("a session with a storage follows it");
+        let Some(offered) = self.stores.by_id_mut(id) else { return Reply::code(response::INVALID_STORAGE_ID) };
+        let store = &mut offered.store;
         if folder != TOP && !store.contains(folder) {
             return Reply::code(response::INVALID_OBJECT_HANDLE);
         }
@@ -875,9 +985,10 @@ impl Responder {
             Err(e) => return Reply::failed(response::GENERAL_ERROR, format!("{e:#}")),
         };
         let handle = store.add(folder, info.name.into(), is_folder);
+        let id = offered.id;
         let modified = time::parse(&info.modified, &self.zone);
         self.sending = Some(Sending { handle, path, file, size: info.size, modified });
-        Reply::ok().params(&[STORAGE_ID, parent, handle])
+        Reply::ok().params(&[id, parent, handle])
     }
 
     fn delete_object(&mut self, cmd: &Command) -> Reply {
@@ -885,7 +996,7 @@ impl Responder {
         if let Err(reply) = self.object(h) {
             return reply;
         }
-        let store = self.store.as_mut().expect("a known object has a store");
+        let store = &mut self.stores.by_handle_mut(h).expect("a known object has a store").store;
         let path = store.path(h).expect("a known object has a path");
         self.editing.remove(&h);
         match skyward_files::delete(std::slice::from_ref(&path), &self.stop, &mut |_| {}) {
@@ -903,21 +1014,23 @@ impl Responder {
         }
     }
 
-    /// Where MoveObject or CopyObject puts an object: the folder, which a
-    /// parent of 0 makes the top one.
-    fn destination(&self, id: u32, parent: u32) -> Result<(u32, PathBuf), Reply> {
-        if !self.storage_named(id) || id == 0xFFFF_FFFF {
+    /// Where MoveObject or CopyObject puts an object: its storage, and the
+    /// folder in it, which a parent of 0 makes the top one.
+    fn destination(&self, id: u32, parent: u32) -> Result<(usize, u32, PathBuf), Reply> {
+        if id == 0xFFFF_FFFF {
             return Err(Reply::code(response::INVALID_STORAGE_ID));
         }
+        let i = (if id == 0 { STORAGE_ID } else { id } - STORAGE_ID) as usize;
+        let offered = self.stores.all().get(i).ok_or(Reply::code(response::INVALID_STORAGE_ID))?;
         let folder = if parent == 0 || parent == PARENT_ROOT { TOP } else { parent };
-        let store = self.store.as_ref().expect("a session with a storage follows it");
+        let store = &offered.store;
         if folder != TOP && !store.contains(folder) {
             return Err(Reply::code(response::INVALID_OBJECT_HANDLE));
         }
         if !store.is_folder(folder) {
             return Err(Reply::code(response::INVALID_PARENT_OBJECT));
         }
-        Ok((folder, store.path(folder).expect("a known folder has a path")))
+        Ok((i, folder, store.path(folder).expect("a known folder has a path")))
     }
 
     fn move_object(&mut self, cmd: &Command) -> Reply {
@@ -926,15 +1039,23 @@ impl Responder {
             Ok(o) => o,
             Err(reply) => return reply,
         };
-        let (folder, into) = match self.destination(id, parent) {
+        let (target, folder, into) = match self.destination(id, parent) {
             Ok(to) => to,
             Err(reply) => return reply,
         };
-        let store = self.store.as_mut().expect("a known object has a store");
-        let path = store.path(h).expect("a known object has a path");
+        let source = (o.storage - STORAGE_ID) as usize;
+        let path = self.stores.all()[source].store.path(h).expect("a known object has a path");
         match skyward_files::move_into(&[path], &into, Clash::Refuse, Ownership::Shared, &self.stop, &mut |_| {}) {
             Ok(()) => {
-                store.relocate(h, folder, o.name);
+                let target_store = &mut self.stores.all_mut().nth(target).expect("a chosen storage is offered").store;
+                if source == target {
+                    target_store.relocate(h, folder, o.name);
+                } else {
+                    // A move between storages takes a new handle in the one
+                    // it goes to, and gives back the one it came from.
+                    target_store.add(folder, o.name, o.folder);
+                    self.stores.all_mut().nth(source).expect("the source is offered").store.remove(h);
+                }
                 Reply::ok()
             }
             Err(e) => Reply::failed(response::GENERAL_ERROR, format!("{e:#}")),
@@ -949,24 +1070,25 @@ impl Responder {
             Ok(o) => o,
             Err(reply) => return reply,
         };
-        let (folder, into) = match self.destination(id, parent) {
+        let (target, folder, into) = match self.destination(id, parent) {
             Ok(to) => to,
             Err(reply) => return reply,
         };
-        let target = into.join(&o.name);
-        if fs::symlink_metadata(&target).is_ok() {
-            return Reply::failed(response::GENERAL_ERROR, format!("{} is there already", target.display()));
+        let taken = into.join(&o.name);
+        if fs::symlink_metadata(&taken).is_ok() {
+            return Reply::failed(response::GENERAL_ERROR, format!("{} is there already", taken.display()));
         }
         match mount::space(&into) {
             Ok(room) if o.size() > room.available => return Reply::code(response::STORAGE_FULL),
             Ok(_) => {}
             Err(e) => return Reply::failed(response::GENERAL_ERROR, format!("look at {}: {e}", into.display())),
         }
-        let store = self.store.as_mut().expect("a known object has a store");
+        let source = (o.storage - STORAGE_ID) as usize;
+        let path = self.stores.all()[source].store.path(h).expect("a known object has a path");
+        let store = &mut self.stores.all_mut().nth(target).expect("a chosen storage is offered").store;
         if let Err(e) = store.children(folder) {
             return store_failed(e, response::INVALID_PARENT_OBJECT);
         }
-        let path = store.path(h).expect("a known object has a path");
         match skyward_files::copy(&[path], &into, Clash::Refuse, Ownership::Shared, &self.stop, &mut |_| {}) {
             Ok(()) => {
                 let made = store.add(folder, o.name, o.folder);
@@ -988,7 +1110,7 @@ impl Responder {
         if o.folder {
             return Reply::failed(response::GENERAL_ERROR, format!("object {h} is a folder"));
         }
-        let path = self.store.as_ref().and_then(|s| s.path(h)).expect("a known object has a path");
+        let path = self.stores.by_handle(h).and_then(|s| s.store.path(h)).expect("a known object has a path");
         match OpenOptions::new().read(true).write(true).open(&path) {
             Ok(file) => {
                 self.editing.insert(h, Editing { file, size: o.size() });

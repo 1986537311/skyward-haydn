@@ -23,6 +23,7 @@ mod ffs;
 mod run;
 
 pub use image::{Candidate, Filesystem, ImageKind, Place, Ramdisk, Target};
+pub use package::PhoneCheck;
 #[cfg(target_os = "android")]
 pub use run::{Detach, Installer};
 use skyward_info::{Battery, Charge};
@@ -79,7 +80,7 @@ pub const ENGINE_LOG: &str = "/skyward/run/update_engine.log";
 pub const SCRIPT_LOG: &str = "/skyward/run/install-script.log";
 
 /// What the screen asks of an install besides the package.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Options {
     /// This recovery goes back into the recovery partitions an install
     /// writes over.
@@ -87,6 +88,10 @@ pub struct Options {
     /// A zip with an install script runs only if it was signed with one of
     /// the keys the phone's updates are signed with.
     pub signed: bool,
+    /// What a package that says which phones it is for is checked against:
+    /// the names this phone answers to, or none where the screen asked for
+    /// the check to be left out.
+    pub phone: PhoneCheck,
 }
 
 /// What the installer tells the screen, in the order it happens.

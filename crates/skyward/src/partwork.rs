@@ -10,7 +10,7 @@ use skyward_block::fsck::{self, Fixed};
 use skyward_block::fstab::{self, Entry};
 use skyward_block::{mount, probe, tools};
 use skyward_crypto::data;
-use skyward_install::package::Phone;
+use skyward_install::package::{Phone, PhoneCheck};
 use skyward_install::wipe::{self as package, Wipe};
 use skyward_install::Refusal;
 use skyward_sys::{bcb, prop};
@@ -33,8 +33,10 @@ const WORK_MAPPING: &str = "skyward-partwork";
 pub enum Task {
     /// Erase the partitions the wipe package of `package_size` bytes the
     /// system left in misc lists, once it is found signed with the phone's
-    /// update keys and made for this phone.
-    Disable { package_size: u64 },
+    /// update keys and made for this phone, which `phone` tells whether it
+    /// is: the names the phone answers to, or none where the screen asked
+    /// for the check to be left out.
+    Disable { package_size: u64, phone: PhoneCheck },
     /// Undo the sharing of blocks in the slot's ext4 partitions.
     Unshare { slot: Slot },
     /// Check the whole of a filesystem and fix what is wrong.
@@ -99,7 +101,7 @@ impl Worker {
                 teller.tell(event);
             };
             let done = match task {
-                Task::Disable { package_size } => disable(package_size, &mut tell),
+                Task::Disable { package_size, phone } => disable(package_size, &phone, &mut tell),
                 Task::Unshare { slot } => unshare(slot, &mut tell),
                 Task::Repair(part) => repair(part, &mut tell),
                 Task::Remake(part, filesystem) => remake(part, &filesystem, &mut tell),
@@ -128,14 +130,10 @@ fn said(e: &anyhow::Error) -> String {
 /// Erase the phone for good, as Android's own recovery does for a wipe
 /// package: every partition it lists is discarded whole, and one that
 /// fails does not keep the rest from being discarded.
-fn disable(package_size: u64, tell: &mut dyn FnMut(Event)) -> Result<(), Stop> {
+fn disable(package_size: u64, phone: &PhoneCheck, tell: &mut dyn FnMut(Event)) -> Result<(), Stop> {
     let read = (|| -> Result<Wipe> {
         let bytes = bcb::wipe_package(&bcb::misc(), package_size)?;
-        let phone = Phone {
-            device: prop("ro.product.device").context("ro.product.device is unset")?,
-            serial: prop("ro.serialno").unwrap_or_default(),
-            installed: None,
-        };
+        let phone = Phone { against: phone.clone(), serial: prop("ro.serialno").unwrap_or_default(), installed: None };
         package::read(bytes, &phone, &prop("ro.build.tags").unwrap_or_default())
     })();
     let partitions = match read {

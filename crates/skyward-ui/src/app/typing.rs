@@ -764,7 +764,7 @@ mod tests {
         assert!(app.touch(Touch::Up(1), &f, 0).is_empty(), "the pattern is not sent as the second finger lifts");
         app.touch(Touch::Move(0, dots[4].0, dots[4].1 - scroll), &f, 0);
         app.touch(Touch::Move(0, dots[7].0, dots[7].1 - scroll), &f, 0);
-        assert_eq!(app.touch(Touch::Up(0), &f, 0), vec![Effect::Unlock { user: 0, code: "1258".into() }]);
+        assert_eq!(app.touch(Touch::Up(0), &f, 0), vec![Effect::Unlock { user: 0, code: "1258".into(), keep: false }]);
     }
 
     #[test]

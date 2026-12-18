@@ -89,13 +89,7 @@ pub fn write_networks(networks: &SavedNetworks) -> Result<()> {
 }
 
 fn write_whole(file: &str, text: &str, mode: Option<u32>) -> Result<()> {
-    with_metadata(|| {
-        skyward_vab::metadata_writable(true)?;
-        let wrote = write_file(file, text, mode);
-        let back = skyward_vab::metadata_writable(false);
-        wrote?;
-        back
-    })
+    with_metadata(|| skyward_block::mount::with_writable(Path::new(METADATA), || write_file(file, text, mode)))
 }
 
 /// Write `text` into a file beside `file`, then move it over `file`. With a

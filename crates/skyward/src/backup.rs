@@ -8,6 +8,7 @@ use skyward_backup::{Item, Manifest, Part, FOLDER, FORMAT, FORMAT_WITHOUT_STORAG
 use skyward_block::{mount, BY_NAME};
 use skyward_crypto::data::SHARED_STORAGE;
 use skyward_files::{Cancelled, Ownership};
+use skyward_install::PhoneCheck;
 use skyward_vab::{Slot, SnapshotState};
 use std::cell::Cell;
 use std::collections::BTreeSet;
@@ -156,7 +157,10 @@ pub struct RestoreTask {
     pub folder: PathBuf,
     /// Which of [`Part::ALL`] to restore.
     pub parts: [bool; 5],
-    pub device: String,
+    /// What the phone the backup was made on is checked against: the names
+    /// this phone answers to, or none where the screen asked for the check
+    /// to be left out.
+    pub phone: PhoneCheck,
     /// The Android the phone's system is, as its release reads.
     pub android: Option<String>,
     /// What of the data partition the phone's own secure world keeps in
@@ -574,7 +578,7 @@ impl<R: Read> Read for Counted<'_, R> {
 
 fn restore(t: RestoreTask, tell: &dyn Fn(Event), cancel: &AtomicBool) -> Result<Vec<PathBuf>> {
     let manifest = Manifest::read(&t.folder)?;
-    if manifest.device != t.device {
+    if !t.phone.knows(&manifest.device) {
         return Err(Refusal::OtherPhone(manifest.device).into());
     }
     if let Some(low) = skyward_install::low_charge_now()? {

@@ -92,6 +92,9 @@ pub struct State {
     /// A zip's install script runs only if the zip was signed with one of
     /// the phone's update keys.
     pub check_signature: bool,
+    /// A package is installed without being checked to be for this phone,
+    /// which the names the phone answers to would tell.
+    pub skip_device_check: bool,
     /// The phone keeps its recovery in a partition of each slot, which the
     /// install page then offers to keep Skyward in.
     pub recovery_partitions: bool,
@@ -177,6 +180,13 @@ pub struct State {
     /// of the drive.
     pub usb_drive: Option<UsbDrive>,
     pub drive: Folder,
+    /// Whether the virtual SD card is mounted, and the folder of it a file
+    /// to install is chosen in, its path from the top of the card.
+    pub virtual_sd: bool,
+    pub card: Folder,
+    /// Free bytes on the virtual SD card, as the phone's own storage counts
+    /// them, while the card is mounted.
+    pub virtual_sd_free: Option<u64>,
     /// The entry the file page describes.
     pub file: Option<FileRow>,
     pub fastboot: Fastboot,
@@ -221,6 +231,25 @@ pub struct State {
     pub fs_action: FsAction,
     /// Work on whole partitions under way, or how it last ended.
     pub part_work: Option<PartWork>,
+    /// The root solution the installed system runs and the modules it
+    /// serves, as the runtime last read them, or why it could not; none
+    /// until it has.
+    pub modules: Option<Result<Store, String>>,
+    /// What a place is opened to choose, for the install page's package or
+    /// for the modules page's zip.
+    pub choosing: Wanted,
+    /// Installing a module from a zip under way, or how that last ended.
+    pub module_job: Option<ModuleJob>,
+    /// The page asked for while the data partition was closed, which opens
+    /// once the partition has: the modules page, which is read from it.
+    pub decrypt_after: Option<Screen>,
+    /// Whether the page that opens the partition has been put in front of
+    /// the home page as the recovery came up.
+    pub decrypt_prompted: bool,
+    /// Whether the screen lock typed now is to be kept for the starts to
+    /// come, and whether one is kept already.
+    pub keep_lock: bool,
+    pub kept_lock: bool,
     /// Where an update the system installed stands, as the runtime last
     /// read it.
     pub update: Standing,
@@ -301,6 +330,7 @@ impl Default for State {
             package_name: None,
             script_output: Vec::new(),
             check_signature: false,
+            skip_device_check: false,
             recovery_partitions: false,
             keep_recovery: true,
             reflash: None,
@@ -336,6 +366,9 @@ impl Default for State {
             storage: Folder::new(""),
             usb_drive: None,
             drive: Folder::new(""),
+            virtual_sd: false,
+            card: Folder::new(""),
+            virtual_sd_free: None,
             file: None,
             fastboot: Fastboot { running: false, link: UsbLink::Unplugged },
             erase: Erase::default(),
@@ -354,6 +387,13 @@ impl Default for State {
             fs_chosen: 0,
             fs_action: FsAction::Repair,
             part_work: None,
+            modules: None,
+            choosing: Wanted::Package,
+            module_job: None,
+            decrypt_after: None,
+            decrypt_prompted: false,
+            keep_lock: false,
+            kept_lock: false,
             update: Standing::None,
             wlan: None,
             wlan_on: false,
@@ -467,6 +507,7 @@ impl State {
             Screen::Files => &self.files,
             Screen::Choose(Place::Storage) => &self.storage,
             Screen::Choose(Place::UsbDrive) => &self.drive,
+            Screen::Choose(Place::VirtualSd) => &self.card,
             other => unreachable!("{other:?} lists no folder"),
         }
     }
@@ -476,16 +517,19 @@ impl State {
             Screen::Files => &mut self.files,
             Screen::Choose(Place::Storage) => &mut self.storage,
             Screen::Choose(Place::UsbDrive) => &mut self.drive,
+            Screen::Choose(Place::VirtualSd) => &mut self.card,
             other => unreachable!("{other:?} lists no folder"),
         }
     }
 
     /// Whether the files of `place` can be read: internal storage once it
-    /// is open, a USB drive once the runtime shows it.
+    /// is open, a USB drive once the runtime shows it, the virtual SD card
+    /// once the runtime has it mounted.
     pub fn place_open(&self, place: Place) -> bool {
         match place {
             Place::Storage => self.data.storage_open(),
             Place::UsbDrive => self.usb_drive == Some(UsbDrive::Shown),
+            Place::VirtualSd => self.virtual_sd,
         }
     }
 

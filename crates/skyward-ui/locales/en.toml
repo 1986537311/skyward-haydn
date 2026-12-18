@@ -217,6 +217,7 @@ not_mounted = "Not mounted"
 locked = "Locked"
 decrypted = "Decrypted"
 wiped = "Wiped"
+decrypting = "Decrypting"
 # What work on the data partition is told once it has been wiped whole.
 erased = "The data partition was wiped"
 
@@ -481,6 +482,7 @@ security_title = "Security"
 password = "Password"
 enter_password = "Enter password"
 show_password = "Show password"
+
 # The keyboard's key that joins the network.
 connect = "Connect"
 details = "Network details"
@@ -647,6 +649,8 @@ not_kept = "Kept screenshots couldn't go to the gallery: {why}"
 
 # The swipe-to-confirm controls.
 [confirm]
+disable_modules = "Slide to turn them all off"
+install_module = "Slide to install"
 install = "Slide to install"
 repair = "Slide to repair"
 change = "Slide to change"
@@ -671,6 +675,7 @@ remove = "Slide to remove"
 # What pages are called, both on the rows that open them and in their own
 # titles.
 [page]
+root_modules = "Modules"
 home = "Home"
 wlan = "Wi-Fi"
 decrypt = "Decrypt"
@@ -678,6 +683,7 @@ advanced = "Advanced"
 settings = "Settings"
 reboot = "Reboot"
 about = "About phone"
+
 specs = "All specs"
 logs = "Export logs"
 screen_timeout = "Screen timeout"
@@ -742,12 +748,24 @@ vibration = "Vibration"
 touch_vibration = "Touch vibration"
 vibration_intensity = "Vibration intensity"
 general = "General"
+
 file_transfer = "File transfer"
 file_transfer_note = "When on, a computer can manage the files in internal storage, once it is decrypted."
 adb = "adb debugging"
 adb_note = "When on, a computer gets a root shell on this phone over adb, without the screen lock. adb sideload works either way."
 debugging = "Debugging"
 about = "About"
+
+security = "Security"
+forget_lock = "Delete the kept password"
+forget_lock_note = "The next start asks for the screen lock again."
+lock_deleted = "The kept password is gone"
+no_lock = "No password is kept"
+
+forget_wifi = "Delete the kept Wi-Fi networks"
+forget_wifi_note = "The recovery joins none of them by itself."
+wifi_deleted = "The kept Wi-Fi networks are gone"
+no_wifi = "No Wi-Fi network is kept"
 
 # Where the phone can restart to.
 [reboot]
@@ -828,12 +846,16 @@ try_later = "Try again later"
 
 # There too while the hardware takes no further try for a time it told the
 # length of, which the page counts down by the second.
+remember = "Remember the password"
+remember_note = "Opens the partition at start"
+lock_forgotten = "The kept password did not work and is gone"
+# The install page: the system on the phone now, and where a package can
+# come from.
+
 [decrypt.retry_in]
 one = "Try again in {n} second"
 other = "Try again in {n} seconds"
 
-# The install page: the system on the phone now, and where a package can
-# come from.
 [install]
 current_system = "Current system"
 security_patch = "Security patch"
@@ -848,6 +870,8 @@ verify_signatures = "Verify zip signatures"
 verify_signatures_note = "When on, only zips signed with this phone's official keys install."
 flash_skyward_again = "Flash Skyward again"
 flash_skyward_again_note = "When on, Skyward goes back into the recovery partitions a system update or flashable zip writes over."
+skip_device_check = "Skip the phone check"
+skip_device_check_note = "When on, a package goes in without being checked to be for this phone; one made for another phone may leave this one unable to start."
 
 # How installing from each source is named: on the install page, and as
 # the title of the page that installs.
@@ -855,6 +879,7 @@ flash_skyward_again_note = "When on, Skyward goes back into the recovery partiti
 from_computer = "Install from a computer"
 from_storage = "Install from internal storage"
 from_usb_drive = "Install from a USB drive"
+from_virtual_sd = "Install from a virtual SD card"
 from_files = "Install from File manager"
 system_update = "Install a system update"
 security_update = "Install a security update"
@@ -864,6 +889,10 @@ rescue = "Rescue mode"
 [place]
 storage = "Internal storage"
 usb_drive = "USB drive"
+virtual_sd = "Virtual SD card"
+virtual_sd_note = "Both systems read and write it"
+virtual_sd_choose = "Choose a package or image in the virtual SD card"
+virtual_sd_missing = "The virtual SD card isn't mounted"
 
 # The page that installs a package, step by step.
 [installing]
@@ -1095,6 +1124,7 @@ in_specs = "Settings > About phone > All specs"
 # them in Latin ones. The English words answer in every language, so the
 # names every language borrows, such as adb and ota, are given here alone.
 [search.keys]
+root_modules = "modules magisk kernelsu sukisu apatch root"
 wlan = "wifi wlan"
 dual_boot = "dualboot multiboot linux"
 install = "install"
@@ -1223,6 +1253,7 @@ sizing = "Working out the backup's size"
 nothing_saved = "No backup was saved."
 saved_to_storage = "Saved to Skyward/backups/{name} in internal storage"
 saved_to_usb_drive = "Saved to Skyward/backups/{name} on the USB drive"
+saved_to_virtual_sd = "Saved to Skyward/backups/{name} on the virtual SD card"
 backup_complete = "Backup complete"
 backup_incomplete = "Backup incomplete"
 backup_failed = "Backup failed"
@@ -1808,3 +1839,36 @@ none = "Nothing here to install"
 no_usb_drive = "No USB drive"
 connect_usb_drive = "Connect a USB drive through OTG to see its files here."
 usb_drive_format = "Use a USB drive formatted as FAT32 or exFAT. {why}"
+
+# The root solution the installed system runs, and the modules it serves.
+[root_modules]
+reading = "Reading the modules…"
+unreadable = "The modules can't be read"
+no_root = "No root solution"
+no_root_note = "Nothing in the system serves modules: install Magisk, KernelSU or APatch to have them."
+none = "No modules"
+left_out = "Left out"
+to_remove = "To be removed"
+disable_all_note = "For a system a module keeps from starting: every module stays where it is, and is served again once turned on."
+served = "Enabled"
+removed = "Remove"
+
+install = "Install a module"
+choose = "Choose a module"
+choose_in_storage = "Choose a module in internal storage"
+choose_in_virtual_sd = "Choose a module in the virtual SD card"
+choose_on_usb_drive = "Choose a module on the USB drive"
+what = "The zip is unpacked into the data partition, and the system loads the module when it starts."
+caution = "Not every module installs well in a recovery: use this with care."
+run_script = "Run the module's script"
+run_script_note = "Some modules' scripts don't run well in a recovery: turn this off to skip it."
+unpacking = "Unpacking the module"
+installing = "Installing the module"
+installed = "Module installed"
+failed = "The module couldn't be installed"
+[root_modules.count]
+one = "{n} module"
+other = "{n} modules"
+
+[shade]
+title = "Control centre"

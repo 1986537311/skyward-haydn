@@ -1,4 +1,4 @@
-[workspace]
+﻿[workspace]
 resolver = "3"
 members = [
     "crates/skyward",
@@ -10,6 +10,7 @@ members = [
     "crates/skyward-modules",
     "crates/skyward-omapi",
     "crates/skyward-programs",
+    "crates/skyward-root",
     "crates/skyward-ui",
     "crates/skyward-crypto",
     "crates/skyward-files",

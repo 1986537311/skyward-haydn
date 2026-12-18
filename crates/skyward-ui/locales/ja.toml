@@ -179,6 +179,7 @@ not_mounted = "未マウント"
 locked = "未復号"
 decrypted = "復号済み"
 wiped = "消去済み"
+decrypting = "復号中"
 erased = "data パーティションは消去されました"
 
 [wipe.part]
@@ -416,6 +417,7 @@ security_title = "セキュリティ"
 password = "パスワード"
 enter_password = "パスワードを入力"
 show_password = "パスワードを表示"
+
 connect = "接続"
 details = "ネットワークの詳細"
 bands = "周波数帯"
@@ -557,6 +559,8 @@ failed = "スクリーンショットを保存できませんでした：{why}"
 not_kept = "一時保存したスクリーンショットをギャラリーに保存できませんでした：{why}"
 
 [confirm]
+disable_modules = "スライドしてすべて無効にする"
+install_module = "スライドしてインストール"
 install = "スライドしてインストール"
 repair = "スライドして修復"
 change = "スライドして変更"
@@ -579,6 +583,7 @@ switch_and_reboot = "スライドして切り替えと再起動"
 remove = "スライドして削除"
 
 [page]
+root_modules = "モジュール"
 home = "ホーム"
 wlan = "Wi-Fi"
 decrypt = "復号"
@@ -586,6 +591,7 @@ advanced = "詳細設定"
 settings = "設定"
 reboot = "再起動"
 about = "デバイス情報"
+
 specs = "すべての仕様"
 logs = "ログをエクスポート"
 screen_timeout = "画面消灯"
@@ -646,12 +652,24 @@ vibration = "バイブレーション"
 touch_vibration = "タッチバイブレーション"
 vibration_intensity = "バイブレーションの強さ"
 general = "全般"
+
 file_transfer = "ファイル転送"
 file_transfer_note = "オンにすると、内部ストレージの復号後に、パソコンから内部ストレージのファイルを管理できます。"
 adb = "adb デバッグ"
 adb_note = "オンにすると、画面ロックを入力しなくても、パソコンから adb でこのデバイスの root シェルを使えます。オフでも adb sideload は使えます。"
 debugging = "デバッグ"
 about = "情報"
+
+security = "セキュリティ"
+forget_lock = "記憶したパスワードを削除"
+forget_lock_note = "次回の起動ではパスワードを再度入力します。"
+lock_deleted = "記憶したパスワードを削除しました"
+no_lock = "記憶したパスワードはありません"
+
+forget_wifi = "保存した Wi-Fi ネットワークを削除"
+forget_wifi_note = "起動時に自動接続しなくなります。"
+wifi_deleted = "保存した Wi-Fi ネットワークを削除しました"
+no_wifi = "保存した Wi-Fi ネットワークはありません"
 
 [reboot]
 to = "再起動先"
@@ -718,6 +736,10 @@ wrong_pattern = "パターンが正しくありません"
 wrong_password = "PIN またはパスワードが正しくありません"
 try_later = "しばらくしてからもう一度お試しください"
 
+remember = "パスワードを記憶"
+remember_note = "起動時に自動で復号します"
+lock_forgotten = "保存したパスワードが違ったため削除しました"
+
 [decrypt.retry_in]
 other = "{n} 秒後にもう一度お試しください"
 
@@ -735,11 +757,14 @@ verify_signatures = "zip の署名を検証"
 verify_signatures_note = "オンにすると、このデバイスの公式の鍵で署名された zip のみをインストールします。"
 flash_skyward_again = "Skyward を再フラッシュ"
 flash_skyward_again_note = "オンにすると、システムアップデートやフラッシュ用 zip で上書きされた recovery パーティションに、Skyward をもう一度フラッシュします。"
+skip_device_check = "機種チェックを省略"
+skip_device_check_note = "オンにすると、パッケージがこの機種用かどうかを確かめずにインストールします。別の機種用のパッケージを書き込むと、起動できなくなることがあります。"
 
 [install.title]
 from_computer = "パソコンからインストール"
 from_storage = "内部ストレージからインストール"
 from_usb_drive = "USB ドライブからインストール"
+from_virtual_sd = "仮想 SD カードからインストール"
 from_files = "ファイルマネージャーからインストール"
 system_update = "システムアップデートをインストール"
 security_update = "セキュリティアップデートをインストール"
@@ -748,6 +773,10 @@ rescue = "レスキューモード"
 [place]
 storage = "内部ストレージ"
 usb_drive = "USB ドライブ"
+virtual_sd = "仮想 SD カード"
+virtual_sd_note = "両方のシステムから読み書きできます"
+virtual_sd_choose = "仮想 SD カードのパッケージまたはイメージを選択"
+virtual_sd_missing = "仮想 SD カードはマウントされていません"
 
 [installing]
 update_writing = "ステップ 1/3：新しいシステムを書き込み中 {p}%"
@@ -935,6 +964,7 @@ in_about = "設定 > デバイス情報"
 in_specs = "設定 > デバイス情報 > すべての仕様"
 
 [search.keys]
+root_modules = "modules magisk kernelsu sukisu apatch root"
 wlan = "waifai nettowaku musen"
 dual_boot = "dyuarubuto duarubuto sekandoshisutemu kirikae"
 install = "insutoru furasshu yaku"
@@ -1053,6 +1083,7 @@ sizing = "バックアップのサイズを計算中"
 nothing_saved = "バックアップは保存されませんでした。"
 saved_to_storage = "内部ストレージの Skyward/backups/{name} に保存しました"
 saved_to_usb_drive = "USB ドライブの Skyward/backups/{name} に保存しました"
+saved_to_virtual_sd = "仮想 SD カードの Skyward/backups/{name} に保存しました"
 backup_complete = "バックアップ完了"
 backup_incomplete = "バックアップ未完了"
 backup_failed = "バックアップ失敗"
@@ -1551,3 +1582,35 @@ none = "インストールできるファイルなし"
 no_usb_drive = "USB ドライブなし"
 connect_usb_drive = "OTG で USB ドライブを接続すると、ここにファイルが表示されます。"
 usb_drive_format = "FAT32 または exFAT でフォーマットした USB ドライブを使用してください。{why}"
+
+# The root solution the installed system runs, and the modules it serves.
+[root_modules]
+reading = "モジュールを読み込み中…"
+unreadable = "モジュールを読み込めません"
+no_root = "root ソリューションなし"
+no_root_note = "モジュールを提供する root ソリューションがシステムにありません。先に Magisk、KernelSU、APatch のいずれかを導入してください。"
+none = "モジュールがありません"
+left_out = "無効"
+to_remove = "削除予定"
+disable_all_note = "モジュールが原因でシステムが起動しないときのためのものです。モジュールはそのまま残り、有効に戻すと再び提供されます。"
+served = "有効"
+removed = "削除"
+
+install = "モジュールをインストール"
+choose = "モジュールを選択"
+choose_in_storage = "内部ストレージのモジュールを選択"
+choose_in_virtual_sd = "仮想 SD カードのモジュールを選択"
+choose_on_usb_drive = "USB ドライブのモジュールを選択"
+what = "zip は data パーティションに展開され、システムの起動時にモジュールが読み込まれます。"
+caution = "すべてのモジュールが Recovery で正常にインストールできるわけではありません。慎重に使ってください。"
+run_script = "モジュールのスクリプトを実行"
+run_script_note = "Recovery では正常に動かないスクリプトもあります。オフにすると省略できます。"
+unpacking = "モジュールを展開中"
+installing = "モジュールをインストール中"
+installed = "モジュールをインストールしました"
+failed = "モジュールをインストールできませんでした"
+[root_modules.count]
+other = "{n} 個のモジュール"
+
+[shade]
+title = "コントロールセンター"

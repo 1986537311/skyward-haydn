@@ -264,6 +264,7 @@ impl App {
             }
             let full_t = self.full_theme();
             self.draw_back_cue(out, &full_t, now);
+            self.compose_shade(out, &full_t, f);
             widgets::status_bar(out, &full_t, f, &self.bar(clock, info), full_t.pal.status);
             if let Some((text, _)) = &self.toast {
                 widgets::toast(out, &full_t, f, text, self.held_below());
@@ -293,6 +294,7 @@ impl App {
         self.compose_detail(out, f, info, now);
         let t = self.theme();
         self.draw_back_cue(out, &t, now);
+        self.compose_shade(out, &t, f);
         widgets::status_bar(out, &t, f, &self.bar(clock, info), t.pal.status);
         if let Some((text, _)) = &self.toast {
             widgets::toast(out, &t, f, text, self.held_below());
@@ -666,6 +668,22 @@ impl App {
         self.caret_shown
     }
 
+    /// The control centre, over the page and the bar, as far down as a
+    /// finger or its spring has brought it.
+    fn compose_shade(&mut self, out: &mut Canvas, t: &Theme, f: &Fonts) {
+        let level = self.shade.level;
+        if level <= 0.0 {
+            return;
+        }
+        let h = crate::shade::height(t);
+        let top = (-h * (1.0 - level)).round();
+        // The page under it is dimmed as it comes, keeping most of its
+        // light, rather than blacked out.
+        out.dim(1.0 - level * 0.45);
+        let panel = crate::shade::panel(t, f, &self.state, top);
+        out.lay(&panel.canvas, 0, top as i32, 1.0);
+    }
+
     /// Draw the search bar on its way between the home page and the search
     /// page; see [`Morph`].
     fn compose_morph(&mut self, out: &mut Canvas, f: &Fonts, info: &DeviceInfo, clock: &str, now: u64, caret_on: bool) {
@@ -815,6 +833,7 @@ mod tests {
             Screen::Advanced,
             Screen::Files,
             Screen::Terminal,
+            Screen::Modules,
             Screen::Language,
             Screen::TimeZone,
             Screen::TimeZones(Region::Asia),

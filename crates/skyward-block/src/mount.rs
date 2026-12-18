@@ -136,7 +136,7 @@ fn statvfs(path: &Path) -> io::Result<libc::statvfs> {
 #[cfg(target_os = "android")]
 mod sys {
     use super::{Kept, Visible, FILESYSTEMS};
-    use anyhow::{bail, Context, Result};
+    use anyhow::{bail, ensure, Context, Result};
     use procfs::process::{all_processes, MMapPath, MountInfo, MountOptFields, Process};
     use procfs::{ProcError, ProcResult};
     use std::collections::{BTreeSet, HashMap, HashSet};
@@ -310,6 +310,46 @@ mod sys {
             remount(&view.point, libc::MS_REMOUNT | libc::MS_BIND | flags as libc::c_ulong, "a view with its own flags")?;
         }
         Ok(())
+    }
+
+    /// Whether what is mounted at `path` takes writes.
+    pub fn writable(path: &Path) -> Result<bool> {
+        let st = super::statvfs(path).with_context(|| format!("look at the mount on {}", path.display()))?;
+        Ok(st.f_flag & libc::ST_RDONLY == 0)
+    }
+
+    /// Do `work` with what is mounted at `target` writable, which it may be
+    /// kept from being: the mount is made writable for the moment, and given
+    /// back as it was after it. A checkpoint another writer is in the middle
+    /// of holds the remount off for a moment, so it is asked again before it
+    /// is given up on.
+    pub fn with_writable<T>(target: &Path, work: impl FnOnce() -> Result<T>) -> Result<T> {
+        let kept = writable(target)?;
+        if !kept {
+            let mut refused = None;
+            for pause in [0u64, 20, 60] {
+                if pause > 0 {
+                    std::thread::sleep(std::time::Duration::from_millis(pause));
+                }
+                match remount_writable(target, true) {
+                    Ok(()) => {
+                        refused = None;
+                        break;
+                    }
+                    Err(e) => refused = Some(e),
+                }
+            }
+            if let Some(e) = refused {
+                return Err(e).with_context(|| format!("make {} writable", target.display()));
+            }
+            ensure!(writable(target)?, "{} stays read-only", target.display());
+        }
+        let done = work();
+        let back = match kept {
+            true => Ok(()),
+            false => remount_writable(target, false),
+        };
+        done.and_then(|done| back.map(|()| done)).with_context(|| format!("write through {}", target.display()))
     }
 
     /// Mount what shows at `target` again with the flags it has, writable
@@ -603,6 +643,14 @@ mod sys {
         bail!("this host does not mount {}", target.display())
     }
 
+    pub fn writable(path: &Path) -> Result<bool> {
+        bail!("this host has no mount table to look up {}", path.display())
+    }
+
+    pub fn with_writable<T>(_target: &Path, work: impl FnOnce() -> Result<T>) -> Result<T> {
+        work()
+    }
+
     pub fn release(device: &Path) -> Result<Vec<Kept>> {
         bail!("this host has no mount table to look up {}", device.display())
     }
@@ -622,7 +670,7 @@ mod sys {
 
 pub use sys::{
     bind, holders, holding, is_mount_point, mount, mount_ids, mount_ro, mount_ro_over, points_of, release, remount_writable, restore,
-    umount, umount_detach, umount_detach_over, umount_over, visible,
+    umount, umount_detach, umount_detach_over, umount_over, visible, with_writable, writable,
 };
 
 #[cfg(test)]

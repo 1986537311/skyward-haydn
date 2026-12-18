@@ -129,10 +129,8 @@ fn main() -> Result<()> {
         }
         Cmd::Recovery { stock, binary, system_init, config, font, mono, mono_license, out } => {
             let size = partition_size(&stock)?;
-            let partition = {
-                let cfg = skyward_config::DeviceConfig::load(&config)?;
-                cfg.stock.as_ref().map_or("recovery", |s| s.partition.as_str()).to_string()
-            };
+            let device = skyward_config::DeviceConfig::load(&config)?;
+            let partition = device.stock.as_ref().map_or("recovery", |s| s.partition.as_str()).to_string();
             let mut img = BootImage::read(&stock)?;
             let compression = Compression::of(&img.ramdisk)?;
             let mut rd = Ramdisk::decode(&img.ramdisk)?;
@@ -143,6 +141,18 @@ fn main() -> Result<()> {
             }
             let read = |p: &PathBuf| std::fs::read(p).with_context(|| format!("read {}", p.display()));
             rd.replace(paths::RECOVERY, read(&binary)?)?;
+            // Some phones' init starts a recovery program of the maker's
+            // beside the recovery service, which waits for a recovery that
+            // is not this one, and reboots the phone when the minutes it
+            // counts run out: init leaves it out where the configuration
+            // names it.
+            if let Some(name) = &device.recovery.supervisor {
+                let rc = String::from_utf8(rd.find(INIT_RC).with_context(|| format!("{INIT_RC} is not in the ramdisk"))?.data.clone())
+                    .with_context(|| format!("{INIT_RC} is not text"))?;
+                let (left_out, found) = without_service(&rc, name);
+                ensure!(found, "{INIT_RC} starts no service named {name}");
+                rd.replace(INIT_RC, left_out.into_bytes())?;
+            }
             // Install scripts look for the commands a stock recovery lacks
             // among its programs, and its unzip there too, a link to ziptool
             // until it points here; the recovery binary is each of them.
@@ -199,6 +209,9 @@ fn main() -> Result<()> {
         }
     }
 }
+
+/// The init rules a stock recovery's ramdisk starts its programs by.
+const INIT_RC: &str = "system/etc/init/hw/init.rc";
 
 /// Take the partition a recovery is made on out of the stock build's full
 /// update package on its server, reading only what that partition takes of
@@ -265,6 +278,39 @@ const TASK_PROFILES: &[u8] = include_bytes!("task_profiles.json");
 /// alone, which a stock recovery does not offer.
 const MTP_RC: &[u8] = include_bytes!("mtp.rc");
 
+/// `rc` with the service `name` left out: the block that declares it, from
+/// its own line to the last of the options under it, and every command that
+/// starts, stops or restarts it, each commented out. Gives whether either
+/// was there.
+fn without_service(rc: &str, name: &str) -> (String, bool) {
+    let declared = format!("service {name}");
+    let mut out = String::with_capacity(rc.len());
+    let mut found = false;
+    let mut in_block = false;
+    for line in rc.split_inclusive('\n') {
+        let body = line.trim_end_matches(['\n', '\r']);
+        let command = body.trim();
+        // A line of its own begins an action or a service, and the lines
+        // under it are its own; a blank line or a comment leaves both as
+        // they were.
+        if !(body.starts_with(' ') || body.starts_with('\t')) && !command.is_empty() && !command.starts_with('#') {
+            in_block = command.strip_prefix(&declared).is_some_and(|rest| rest.is_empty() || rest.starts_with(' '));
+            found |= in_block;
+        }
+        let called = ["start ", "stop ", "restart "].iter().any(|c| command.strip_prefix(c).is_some_and(|rest| rest == name));
+        found |= called;
+        // The comments and blank lines of the block are left as they are:
+        // init reads them for nothing, and "# " before them hides only how
+        // the block was laid out.
+        let own = in_block && !command.is_empty() && !command.starts_with('#');
+        if own || called {
+            out.push_str("# ");
+        }
+        out.push_str(line);
+    }
+    (out, found)
+}
+
 /// A property file without the lines that set any of `names`.
 fn without(props: &[u8], names: &[&str]) -> Vec<u8> {
     let mut out = Vec::with_capacity(props.len());
@@ -314,6 +360,36 @@ fn list(image: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_phones_own_recovery_is_left_out_of_init() {
+        let rc = "\
+on boot
+    class_start default
+    start phoenix_recovery
+
+service recovery /system/bin/recovery
+    socket recovery stream 422 system system
+    user root
+
+service phoenix_recovery /system/bin/phoenix_recovery
+    critical
+    user root
+
+service adbd /system/bin/adbd --device_banner=recovery
+    user root
+";
+        let (left_out, found) = without_service(rc, "phoenix_recovery");
+        assert!(found, "the service is declared");
+        assert!(left_out.contains("# service phoenix_recovery /system/bin/phoenix_recovery"), "{left_out}");
+        assert!(left_out.contains("#     critical"), "the options under it are left out with it");
+        assert!(left_out.contains("#     start phoenix_recovery"), "so is the command that starts it");
+        assert!(left_out.contains("\nservice recovery /system/bin/recovery\n"), "the recovery service itself stays");
+        assert!(left_out.contains("\nservice adbd /system/bin/adbd"), "the block ends where the next service begins");
+        assert!(!left_out.contains("\nservice phoenix_recovery"), "nothing of it is left to start");
+        assert!(!without_service(rc, "no_such_service").1, "a name init does not start is said so");
+        assert!(without_service(rc, "recovery").1, "a service the configuration does name is found");
+    }
 
     #[test]
     fn the_lines_that_set_a_name_are_the_only_ones_left_out() {

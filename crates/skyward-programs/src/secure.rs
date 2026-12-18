@@ -62,11 +62,13 @@ const NXP_CONTROLLER: Driver = Driver { module: "nxp-nci", node: "/dev/nq-nci" }
 /// The makes of weaver, each by what the name of its program ends in, the
 /// longer endings first, with the driver its secure element takes where a
 /// recovery has to load one: Thales' and NXP's go through Android's secure
-/// element service, and Goodix's, whose program is named after no maker,
-/// through Goodix's own.
-const WEAVERS: [(&str, Through, Option<Driver>); 3] = [
+/// element service, as OPPO's build of NXP's does, whose secure element is
+/// Qualcomm's in the secure world and takes no driver of its own, and
+/// Goodix's, whose program is named after no maker, through Goodix's own.
+const WEAVERS: [(&str, Through, Option<Driver>); 4] = [
     (".thales", Through::ElementService, None),
     (".nxp-qti", Through::ElementService, Some(NXP_CONTROLLER)),
+    (".nxp", Through::ElementService, None),
     ("weaver-service", Through::Own("vendor.goodix.hardware.secure_element_aidl.IGdxEse"), None),
 ];
 
@@ -183,7 +185,27 @@ pub fn steps(phone: &Phone) -> Result<Vec<Step>> {
     let (keys, keys_kind) = offered(phone, ("android.hardware.security.keymint", "IKeyMintDevice"))
         .or_else(|| offered(phone, ("android.hardware.keymaster", "IKeymasterDevice")))
         .context("the phone describes no key service")?;
-    if keys_kind == Kind::Hidl || credentials_kind == Kind::Hidl || boot_kind == Kind::Hidl {
+    let any_hidl = keys_kind == Kind::Hidl || credentials_kind == Kind::Hidl || boot_kind == Kind::Hidl;
+    let keys_started = match keys_kind {
+        Kind::Aidl => {
+            let program = behind(phone, "the key service", &keys, |file| file.contains("keymint") && !file.contains("strongbox"))?;
+            let with_keys = |d: &Described| d.instance == INSTANCE && KEY_PACKAGES.contains(&d.package.as_str());
+            let registers = besides(phone, program, &keys, with_keys);
+            started(phone, program, Ready::Service(keys), registers)
+        }
+        Kind::Hidl => {
+            let program = behind(phone, "the key service", &keys, |file| file.starts_with("android.hardware.keymaster@"))?;
+            started(phone, program, Ready::HardwareService(keys), Vec::new())
+        }
+    };
+    // The key service of the newer kind registers with the service
+    // directory, not the hardware one: it starts before the hardware
+    // directory, while the older kind is served by that directory and
+    // starts after it.
+    if keys_kind == Kind::Aidl {
+        start(&mut out, keys_started.clone());
+    }
+    if any_hidl {
         let directory = phone
             .programs
             .iter()
@@ -191,22 +213,13 @@ pub fn steps(phone: &Phone) -> Result<Vec<Step>> {
             .context("the phone has hardware services of the older kind, and no directory for them among the programs its scripts name")?;
         start(&mut out, started(phone, directory, Ready::Property(HARDWARE_DIRECTORY_READY), Vec::new()));
     }
+    if keys_kind == Kind::Hidl {
+        start(&mut out, keys_started);
+    }
     let ready = |name: String, kind: Kind| match kind {
         Kind::Aidl => Ready::Service(name),
         Kind::Hidl => Ready::HardwareService(name),
     };
-    match keys_kind {
-        Kind::Aidl => {
-            let program = behind(phone, "the key service", &keys, |file| file.contains("keymint") && !file.contains("strongbox"))?;
-            let with_keys = |d: &Described| d.instance == INSTANCE && KEY_PACKAGES.contains(&d.package.as_str());
-            let registers = besides(phone, program, &keys, with_keys);
-            start(&mut out, started(phone, program, Ready::Service(keys), registers));
-        }
-        Kind::Hidl => {
-            let program = behind(phone, "the key service", &keys, |file| file.starts_with("android.hardware.keymaster@"))?;
-            start(&mut out, started(phone, program, Ready::HardwareService(keys), Vec::new()));
-        }
-    }
     let alone = |_: &Described| false;
     let program = behind(phone, "the credential service", &credentials, |file| file.contains("gatekeeper") && file != "gatekeeperd")?;
     let registers = besides(phone, program, &credentials, alone);

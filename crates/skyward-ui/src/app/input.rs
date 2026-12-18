@@ -136,6 +136,12 @@ impl App {
                     self.show_held();
                     return fx;
                 }
+                // The control centre takes the finger while it is up, and
+                // the status bar pulls it down when it is not.
+                if self.shade_down(&t, x, y, now) {
+                    self.finger = Some(finger);
+                    return fx;
+                }
                 let side = if !split && x < edge {
                     Some(true)
                 } else if x > m.w as f32 - edge {
@@ -296,6 +302,16 @@ impl App {
                     self.drag_by(last - y);
                     self.drag = Drag::Scroll { last: y };
                 }
+                Drag::Shade { start, level, scrim, last, moved, .. } => {
+                    self.tracker.add(now, y);
+                    self.shade_pull(&t, y, start, level);
+                    let moved = moved || (y - start).abs() > slop;
+                    self.drag = Drag::Shade { start, level, scrim, last: y, down: y > last, moved };
+                }
+                Drag::ShadeSlider(which, track) => {
+                    self.set_shade_level(which, (x - track.x) / track.w);
+                    self.drag = Drag::ShadeSlider(which, track);
+                }
                 Drag::Edge { start, from_left, armed, cy, .. } => {
                     let travel = if from_left { x - start } else { start - x };
                     let ready = travel > m.dp(BACK_SWIPE_DP);
@@ -395,6 +411,9 @@ impl App {
                     }
                 }
                 Drag::Edge { armed: true, .. } => fx.extend(self.back(now)),
+                Drag::Shade { scrim, down, moved, level, .. } => self.shade_let_go(&t, now, scrim, down, moved, level),
+                Drag::ShadeSlider(Slider::Vibration, _) if self.state.vibrate => fx.push(Effect::Haptic),
+                Drag::ShadeSlider(..) => {}
                 Drag::Edge { start, from_left, x, cy, .. } => {
                     // Short of going back, the cue sinks back into the edge.
                     let travel = if from_left { x - start } else { start - x };
@@ -570,7 +589,12 @@ impl App {
         match key {
             Key::Back => {
                 self.button = Some((key, Press::Spent));
-                self.act(Action::Back, at)
+                if self.shade_shown() {
+                    self.settle_shade(at, false);
+                    Vec::new()
+                } else {
+                    self.act(Action::Back, at)
+                }
             }
             Key::VolumeUp | Key::VolumeDown => {
                 let down = key == Key::VolumeDown;

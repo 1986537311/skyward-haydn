@@ -96,6 +96,7 @@ impl App {
     /// it held, and the page stops where it is.
     pub(super) fn sleep(&mut self, now: u64) {
         self.darkening = self.panel(now);
+        self.drop_shade();
         self.curtain.set(false, now);
         self.display_on = false;
         self.bright = full_brightness();

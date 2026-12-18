@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command as Process, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -45,6 +46,10 @@ const WIFI: u32 = 1010;
 /// How long the driver may take to make its interface, the chip's firmware
 /// loading and the platform's cold boot meanwhile.
 const INTERFACE_WAIT: Duration = Duration::from_secs(40);
+
+/// The driver comes up once, whether the recovery warmed it up as it
+/// started or the pages turned it on.
+static BRINGING_UP: Mutex<()> = Mutex::new(());
 
 /// How often the interface is looked for, and asked to be taken up.
 const INTERFACE_POLL: Duration = Duration::from_millis(100);
@@ -758,9 +763,31 @@ impl Station {
     }
 }
 
+/// Bring the driver and its interface up ahead of the pages, so that they
+/// have the networks at once when they ask: the chip's firmware loads
+/// meanwhile, which takes its time, and nothing else can make it faster.
+/// What fails here is left to the pages, which bring it up again when the
+/// WLAN is turned on.
+pub fn warm(cfg: &Config, modules: Vec<PathBuf>) {
+    let cfg = cfg.clone();
+    let warmed = thread::Builder::new().name("wlan warm".into()).spawn(move || {
+        if let Err(e) = bring_up(&cfg, &modules) {
+            let _ = skyward_sys::kmsg(&format!("the WLAN is not warmed up: {e:#}"));
+        }
+    });
+    if let Err(e) = warmed {
+        let _ = skyward_sys::kmsg(&format!("the WLAN is not warmed up: {e:#}"));
+    }
+}
+
 /// Load the driver where its interface is not there yet, and bring the
 /// interface up.
 fn bring_up(cfg: &Config, modules: &[PathBuf]) -> Result<()> {
+    // One at a time: the thread that warms the driver up as the recovery
+    // starts and the one that turns the WLAN on would otherwise load the
+    // same modules and wait on the same interface each their own way, and
+    // the one that turns it on would count its wait from its own start.
+    let _one_at_a_time = BRINGING_UP.lock().unwrap_or_else(|e| e.into_inner());
     let net = Path::new("/sys/class/net").join(&cfg.interface);
     if !net.exists() {
         for file in &cfg.firmware {

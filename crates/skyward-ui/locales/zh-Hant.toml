@@ -179,6 +179,7 @@ not_mounted = "未掛載"
 locked = "未解密"
 decrypted = "已解密"
 wiped = "已清除"
+decrypting = "解密中"
 erased = "data 分割區已清除"
 
 [wipe.part]
@@ -416,6 +417,7 @@ security_title = "安全性"
 password = "密碼"
 enter_password = "輸入密碼"
 show_password = "顯示密碼"
+
 connect = "連線"
 details = "網路詳細資料"
 bands = "頻段"
@@ -557,6 +559,8 @@ failed = "截圖儲存失敗：{why}"
 not_kept = "暫存的截圖未能存入相簿：{why}"
 
 [confirm]
+disable_modules = "滑動以全部停用"
+install_module = "滑動以安裝"
 install = "滑動以安裝"
 repair = "滑動以修復"
 change = "滑動以更換"
@@ -579,6 +583,7 @@ switch_and_reboot = "滑動以切換並重新啟動"
 remove = "滑動以刪除"
 
 [page]
+root_modules = "模組"
 home = "主頁"
 wlan = "Wi-Fi"
 decrypt = "解密"
@@ -586,6 +591,7 @@ advanced = "進階"
 settings = "設定"
 reboot = "重新啟動"
 about = "關於手機"
+
 specs = "全部規格與資訊"
 logs = "匯出記錄"
 screen_timeout = "螢幕自動關閉"
@@ -646,12 +652,24 @@ vibration = "震動"
 touch_vibration = "觸控震動"
 vibration_intensity = "震動強度"
 general = "一般"
+
 file_transfer = "檔案傳輸"
 file_transfer_note = "開啟後，可在電腦上管理內部儲存空間中的檔案，需先完成「解密」。"
 adb = "adb 偵錯"
 adb_note = "開啟後，電腦無需螢幕鎖定密碼，即可透過 adb 以 root 權限操作本機。關閉後仍可使用 adb sideload。"
 debugging = "偵錯"
 about = "關於"
+
+security = "安全"
+forget_lock = "刪除記住的密碼"
+forget_lock_note = "刪除後下次啟動需要重新輸入鎖屏密碼。"
+lock_deleted = "已刪除記住的密碼"
+no_lock = "沒有記住的密碼"
+
+forget_wifi = "刪除儲存的 Wi-Fi 網路"
+forget_wifi_note = "開機不再自動連接這些網路。"
+wifi_deleted = "已刪除儲存的 Wi-Fi 網路"
+no_wifi = "沒有儲存的 Wi-Fi 網路"
 
 [reboot]
 to = "重新啟動到"
@@ -718,6 +736,10 @@ wrong_pattern = "圖案錯誤"
 wrong_password = "密碼錯誤"
 try_later = "請稍後再試"
 
+remember = "記住密碼"
+remember_note = "開機時自動解密"
+lock_forgotten = "儲存的密碼不對，已刪除"
+
 [decrypt.retry_in]
 other = "請在 {n} 秒後再試"
 
@@ -735,11 +757,14 @@ verify_signatures = "驗證刷機包簽章"
 verify_signatures_note = "開啟後，僅安裝帶有本機官方簽章的刷機包。"
 flash_skyward_again = "自動重新刷入 Skyward"
 flash_skyward_again_note = "開啟後，安裝系統更新或刷機包時被覆寫的 recovery 分割區將重新刷入 Skyward。"
+skip_device_check = "跳過機型校驗"
+skip_device_check_note = "開啟後不再核對安裝包與備份是否屬於本機，寫入其他機型的內容可能導致手機無法開機。"
 
 [install.title]
 from_computer = "透過電腦安裝"
 from_storage = "從內部儲存空間安裝"
 from_usb_drive = "從 USB 隨身碟安裝"
+from_virtual_sd = "從虛擬 SD 卡安裝"
 from_files = "從檔案管理安裝"
 system_update = "安裝系統更新"
 security_update = "安裝安全性更新"
@@ -748,6 +773,10 @@ rescue = "救援模式"
 [place]
 storage = "內部儲存空間"
 usb_drive = "USB 隨身碟"
+virtual_sd = "虛擬 SD 卡"
+virtual_sd_note = "兩個系統皆可讀寫"
+virtual_sd_choose = "選擇虛擬 SD 卡中的更新檔或映像檔"
+virtual_sd_missing = "虛擬 SD 卡未掛載"
 
 [installing]
 update_writing = "第 1 步，共 3 步：寫入新系統 {p}%"
@@ -935,6 +964,7 @@ in_about = "設定 > 關於手機"
 in_specs = "設定 > 關於手機 > 全部規格與資訊"
 
 [search.keys]
+root_modules = "modules magisk kernelsu sukisu apatch root"
 wlan = "wuxianwangluo wxwl wangluo wl lianwang"
 dual_boot = "shuangxitong sxt qiehuanxitong qhxt duoxitong dxt"
 install = "anzhuang az shuaji sj"
@@ -1053,6 +1083,7 @@ sizing = "正在計算備份大小"
 nothing_saved = "未儲存任何備份。"
 saved_to_storage = "已儲存到內部儲存空間的 Skyward/backups/{name}"
 saved_to_usb_drive = "已儲存到 USB 隨身碟的 Skyward/backups/{name}"
+saved_to_virtual_sd = "已儲存到虛擬 SD 卡的 Skyward/backups/{name}"
 backup_complete = "備份完成"
 backup_incomplete = "備份未完成"
 backup_failed = "備份失敗"
@@ -1551,3 +1582,35 @@ none = "沒有可安裝的檔案"
 no_usb_drive = "未連接 USB 隨身碟"
 connect_usb_drive = "透過 OTG 連接 USB 隨身碟後，將在此顯示其中的檔案。"
 usb_drive_format = "請使用 FAT32 或 exFAT 格式的 USB 隨身碟。{why}"
+
+# The root solution the installed system runs, and the modules it serves.
+[root_modules]
+reading = "正在讀取模組…"
+unreadable = "無法讀取模組"
+no_root = "未偵測到 root 方案"
+no_root_note = "系統中沒有提供模組的 root 方案：請先安裝 Magisk、KernelSU 或 APatch。"
+none = "沒有模組"
+left_out = "已停用"
+to_remove = "待移除"
+disable_all_note = "用於模組導致系統無法啟動的情況：所有模組都留在原處，重新啟用後照常生效。"
+served = "啟用"
+removed = "刪除"
+
+install = "安裝模組"
+choose = "選擇模組"
+choose_in_storage = "選擇內部儲存空間中的模組"
+choose_in_virtual_sd = "選擇虛擬 SD 卡中的模組"
+choose_on_usb_drive = "選擇 USB 隨身碟中的模組"
+what = "壓縮檔會解壓到 data 分區，系統啟動時載入這個模組。"
+caution = "並非所有模組都能在 Recovery 環境下正常安裝，請謹慎使用。"
+run_script = "執行模組的腳本"
+run_script_note = "部分模組的腳本在 Recovery 環境下無法正常執行，可關閉此項略過。"
+unpacking = "正在解壓模組"
+installing = "正在安裝模組"
+installed = "模組已安裝"
+failed = "模組未能安裝"
+[root_modules.count]
+other = "{n} 個模組"
+
+[shade]
+title = "控制中心"

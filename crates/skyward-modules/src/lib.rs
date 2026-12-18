@@ -8,21 +8,25 @@ pub mod modprobe;
 /// Where a module source's files are in the recovery: the vendor_boot
 /// ramdisk's modules under /lib/modules, the vendor_dlkm and vendor
 /// partitions where they are mounted, and the kernel's own modules in
-/// system_dlkm, which it also keeps in one folder.
+/// system_dlkm, which a phone keeps at the top of it or under a `flatten`
+/// folder of it.
 pub fn source_dir(source: &str) -> Result<PathBuf> {
-    Ok(PathBuf::from(match source {
-        "vendor_boot" => "/lib/modules",
-        "vendor_dlkm" => "/vendor_dlkm/lib/modules",
-        "vendor" => "/vendor/lib/modules",
-        "system_dlkm" => "/system_dlkm/flatten/lib/modules",
+    let candidates: &[&str] = match source {
+        "vendor_boot" => &["/lib/modules"],
+        "vendor_dlkm" => &["/vendor_dlkm/lib/modules"],
+        "vendor" => &["/vendor/lib/modules"],
+        "system_dlkm" => &["/system_dlkm/flatten/lib/modules", "/system_dlkm/lib/modules"],
         _ => bail!("unknown module source {source:?}"),
-    }))
+    };
+    Ok(candidates.iter().map(PathBuf::from).find(|p| p.is_dir()).unwrap_or_else(|| PathBuf::from(candidates[0])))
 }
 
 /// Load `names` (module names without `.ko`) with their dependencies. Each
 /// comes from the first of `dirs` that holds it, and its dependencies from
-/// that directory's modules.dep; a module the kernel already has counts as
-/// loaded. Returns the files loaded, dependencies first.
+/// that directory's modules.dep, or from another source where that one does
+/// not hold them, as a phone's vendor_dlkm depends on modules the kernel
+/// keeps in system_dlkm; a module the kernel already has counts as loaded.
+/// Returns the files loaded, dependencies first.
 pub fn load(dirs: &[PathBuf], names: &[String]) -> Result<Vec<PathBuf>> {
     let mut loaded = Vec::new();
     for name in names {
@@ -33,9 +37,14 @@ pub fn load(dirs: &[PathBuf], names: &[String]) -> Result<Vec<PathBuf>> {
             .ok_or_else(|| anyhow!("{file} is in none of {dirs:?}"))?;
         let graph = parse_dep(dir)?;
         for m in graph.load_order(std::slice::from_ref(&file)) {
-            let path = graph
-                .resolve_path(&m)
-                .ok_or_else(|| anyhow!("{m} is listed in {}/modules.dep but missing", dir.display()))?;
+            let path = match graph.resolve_path(&m) {
+                Some(path) => path,
+                None => dirs
+                    .iter()
+                    .filter(|d| d.as_path() != dir.as_path())
+                    .find_map(|d| find_file(d, &m))
+                    .with_context(|| format!("{m} is listed in {}/modules.dep and no source holds it", dir.display()))?,
+            };
             insmod(&path, "")?;
             loaded.push(path);
         }

@@ -73,7 +73,7 @@ fn check(metadata: &Metadata, phone: &Phone, tags: &str) -> Result<(), Refusal> 
         return Err(Refusal::NotBrick(kind.to_string()));
     }
     let devices = metadata.get("pre-device").unwrap_or_default();
-    if !devices.split('|').any(|name| name.trim() == phone.device) {
+    if !phone.against.allows(devices) {
         return Err(Refusal::OtherDevice(devices.to_string()));
     }
     match metadata.get("serialno") {
@@ -109,9 +109,10 @@ fn text<R: Read + std::io::Seek>(zip: &mut ZipArchive<R>, name: &str) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::package::PhoneCheck;
 
     fn phone() -> Phone {
-        Phone { device: "ishtar".into(), serial: "2674dc3e".into(), installed: None }
+        Phone { against: PhoneCheck::Named(vec!["ishtar".into()]), serial: "2674dc3e".into(), installed: None }
     }
 
     fn metadata(lines: &[&str]) -> Metadata {
@@ -122,6 +123,13 @@ mod tests {
     fn a_package_for_this_phone_erases_it() {
         let m = metadata(&["ota-type=BRICK", "pre-device=ishtar", "serialno=2674dc3e|1234abcd"]);
         assert_eq!(check(&m, &phone(), "release-keys"), Ok(()));
+        let named = Phone { against: PhoneCheck::Named(vec!["hummer".into(), "OP60EBL1".into()]), ..phone() };
+        let model = metadata(&["ota-type=BRICK", "pre-device=OP60EBL1", "serialno=2674dc3e"]);
+        assert_eq!(check(&model, &named, "release-keys"), Ok(()), "the model code its own build gives it");
+        let other = metadata(&["ota-type=BRICK", "pre-device=ossi", "serialno=2674dc3e"]);
+        assert_eq!(check(&other, &named, "release-keys"), Err(Refusal::OtherDevice("ossi".into())));
+        let unchecked = Phone { against: PhoneCheck::Unchecked, ..phone() };
+        assert_eq!(check(&other, &unchecked, "release-keys"), Ok(()), "a check the screen left out");
     }
 
     #[test]

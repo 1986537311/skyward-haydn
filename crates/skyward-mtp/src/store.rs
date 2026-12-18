@@ -62,7 +62,13 @@ pub struct Store {
 
 impl Store {
     pub fn new(top: PathBuf) -> io::Result<Store> {
-        Ok(Store { top, entries: HashMap::new(), root: Folder::default(), next: 1, watch: Watch::new()?, found: Vec::new() })
+        Self::new_at(top, 1)
+    }
+
+    /// A store whose handles start at `first`, so several stores can share
+    /// one session without one handle naming entries in two of them.
+    pub fn new_at(top: PathBuf, first: u32) -> io::Result<Store> {
+        Ok(Store { top, entries: HashMap::new(), root: Folder::default(), next: first, watch: Watch::new()?, found: Vec::new() })
     }
 
     pub fn top(&self) -> &Path {

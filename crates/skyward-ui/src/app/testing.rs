@@ -18,6 +18,7 @@ pub(super) fn info() -> DeviceInfo {
     DeviceInfo {
         model: "Xiaomi 13 Ultra".into(),
         codename: "ishtar".into(),
+        names: vec!["ishtar".into()],
         soc: None,
         cpu: Some(Cpu { cores: 8, max_khz: Some(3_187_200) }),
         ram_kib: Some(15_556_972),
@@ -205,7 +206,7 @@ pub(super) fn scroll_to(app: &mut App, f: &Fonts, to: f32, now: u64) {
 }
 
 /// A screen the home page's rows fit on with a little room to spare.
-pub(super) const SNUG: u32 = 3000;
+pub(super) const SNUG: u32 = 3180;
 
 /// The installing page, opened from the install page, with the
 /// installer started and waiting for the computer.

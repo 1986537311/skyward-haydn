@@ -1,0 +1,172 @@
+[device]
+codename = "hummer"
+# The names the phone's own builds give it, which its packages name it by,
+# besides the codename: the system installed on it says the model code
+# OP60EBL1, and the build its stock recovery comes from says ossi. An
+# update or wipe package that names any of them is for this phone.
+aliases = ["OP60EBL1", "ossi"]
+brand = "OnePlus"
+model = "OnePlus Ace 5 Pro"
+ab = true
+soc = { hans = "骁龙®8至尊版移动平台", hant = "驍龍®8至尊版行動平台", en = "Snapdragon® 8 Elite Mobile Platform" }
+
+[display]
+width = 1264
+height = 2780
+density = 560
+diagonal = 6.78
+# roundedCorners in the system's display state, as Android draws them.
+corner_radius = 115
+
+[modules]
+# The kernel's own modules are in system_dlkm, which this build keeps at
+# the top of the partition rather than under a `flatten` folder of it.
+sources = ["vendor_boot", "vendor_dlkm", "vendor", "system_dlkm"]
+
+# The touchscreen is Synaptics' S3910 over SPI, behind OPPO's touch layer:
+# its driver takes the chip up and reports the touches itself, and the
+# daemon the system runs beside it, which turns raw frames into the gestures
+# its touch settings ask for, a recovery has no use for. The motor is
+# qcom-hv-haptics, which the system loads from vendor_dlkm and a recovery
+# leaves out, and which the pages open for their clicks. The NFC controller
+# is NXP's SN100, and the secure element the user's secret is kept behind is
+# in it: the secure element service registers only once the controller's
+# device node is there, which its driver makes.
+load = ["oplus_bsp_synaptics_tcm2", "qcom-hv-haptics", "nxp-nci"]
+
+# The NFC controller's node, which the phone's own init hands to nfc:nfc
+# with mode 0660 before anything opens it; the secure element service runs
+# as system:nfc and opens it as such.
+[[owners]]
+user = "nfc"
+group = "nfc"
+mode = 0o660
+paths = ["/dev/nq-nci"]
+
+# The recovery is not OPPO's. init starts phoenix_recovery beside the
+# recovery service: it waits for /proc/phoenix, which only OPPO's recovery
+# makes, counts the minutes down to a restart, and sets sys.powerctl when
+# they run out, so under this recovery it would restart the phone after
+# half an hour and take the boot request in misc with it.
+[recovery]
+supervisor = "phoenix_recovery"
+
+# The firmware the WLAN chip loads, and the programs the secure world runs
+# for the secure element's service, are in the modem partition, which the
+# phone shows at /vendor/firmware_mnt and its own recovery leaves unmounted.
+[firmware]
+partition = "modem"
+# The kernel asks the firmware loader for the ADSP's images a few seconds in,
+# before this recovery mounts the modem partition, and asks only once: the
+# processor stays offline. Its PMIC GLINK services are what the phone's
+# charger driver talks to, so without it the charger framework never makes
+# the battery, and no level or temperature is shown. Started again once the
+# firmware is in reach.
+remoteprocs = ["adsp"]
+
+# The persist partition, which the phone mounts at /mnt/vendor/persist. The
+# secure world keeps its own files there, through a listener qseecomd
+# registers: among them what the key service needs to use a key that cannot
+# be rolled back, such as the one guarding each user's secret. The WLAN's
+# MAC address and the fingerprint calibration are there as well.
+[partitions]
+mounted = ["persist"]
+
+# What the phone's own init runs once the system has finished starting, as
+# the user and in the groups its init script on the phone gives it. The
+# kernel starts both CPU clusters on the performance governor, which holds
+# them at their highest clock, and Qualcomm's idle driver keeps idle CPUs
+# from powering down until it is told otherwise; the script hands the
+# clusters to WALT, lets idle CPUs power down and sets how the memory bus
+# scales. Without it the CPUs stay at their highest clock and voltage even
+# while idle, and the phone slowly heats up. It needs none of the programs
+# that use the phone's keys, which the recovery reads from the phone's own
+# partitions, and runs before them, so one of them that does not come up
+# still leaves the CPUs settled.
+[[service]]
+path = "/vendor/bin/sh"
+args = ["/vendor/bin/init.kernel.post_boot.sh"]
+libraries = ["/system/lib64", "/vendor/lib64"]
+oneshot = true
+user = "root"
+groups = ["root", "system", "wakelock", "graphics"]
+
+# WLAN: Qualcomm's Peach on PCIe, driven by qca_cld3_peach_v2 over the
+# cnss2 platform driver, as on the 17 Ultra. The vendor's cfg80211 asks for
+# rfkill, one of the kernel's own modules in system_dlkm, which the system
+# loads before any of the vendor's and a recovery leaves out. Once fs_ready
+# is written, cnss2 powers the chip up and loads its firmware from the modem
+# partition, and wlan0 appears. The driver reads its settings from
+# /vendor/etc/wifi/peach_v2 and its address from the chip, as the system's
+# own does, so neither is given to the firmware loader again.
+# wpa_supplicant runs on the recovery's own libraries before the vendor
+# partition's, and registers its maker's own service beside Android's,
+# which the service directory is told of from the installed system's
+# descriptions. Whether a network joined reaches the internet is asked of
+# the page the stock system's NetworkStack names, which answers 204 over
+# plain HTTP.
+[wlan]
+modules = ["rfkill", "qca_cld3_peach_v2"]
+writes = [{ path = "/sys/kernel/cnss/fs_ready", value = "1" }]
+interface = "wlan0"
+supplicant = "/vendor/bin/hw/wpa_supplicant"
+libraries = ["/system/lib64", "/vendor/lib64"]
+service = "android.hardware.wifi.supplicant.ISupplicant/default"
+probe = "http://connectivitycheck.gstatic.cn/generate_204"
+# The chip loads its firmware from the modem partition once the platform
+# driver is told it may start, and takes about twenty seconds over it: the
+# page would sit on that the first time the WLAN is turned on. Brought up
+# as the recovery starts, the interface is there before the page is opened.
+warm_at_startup = true
+
+# qcom-hv-haptics, as on the 17 Ultra and the K60 Pro: the click is made
+# from samples at the motor's resonant frequency, which the driver plays at
+# up to the 7450 mV it gives samples, and the strengths are the 17 Ultra's.
+# The driver reads the frequency from the device tree as 0 and keeps it so
+# until its own calibration has run, which a recovery never waits for; the
+# period of one swing it read beside it, 5882 µs, is there from the start,
+# which is a motor swinging at 170 Hz.
+[haptics]
+resonance = "/sys/class/qcom-haptics/t_lra_us"
+resonance_unit = "microseconds"
+strength = { lightest = 0.25, strongest = 0.75 }
+
+# The partitions a backup of the baseband and EFS takes: the baseband's
+# settings, with the IMEI, and the sensors' calibration. OPPO names the
+# baseband's two modemst without the underscore its recovery's table has.
+# And what of the data partition a backup leaves out because the secure
+# world keeps it in step with itself: its own storage, its trusted user
+# interface, the secure element's state, and the fingerprint templates.
+[backup]
+efs = ["modemst1", "modemst2", "fsg", "fsc", "persist"]
+data_skipped = [
+    "vendor/tzstorage",
+    "vendor/qtee",
+    "vendor/tui",
+    "vendor/fingerprint",
+    "vendor/fingerprint_ori",
+    "vendor/secure_element",
+]
+
+# Where the phone's own programs keep logs in the data partition: what
+# OPPO's log daemons keep of each part of the phone, the system's, the last
+# lines the diag service saves, and what the modem, the camera, Wi-Fi and
+# Bluetooth leave when they crash.
+[wipe]
+logs = [
+    "/data/persist_log",
+    "/data/vendor/olog",
+    "/data/vendor/log",
+    "/data/vendor/ramdump",
+    "/data/vendor/ramdump_ssr",
+    "/data/vendor/ssrdump",
+    "/data/vendor/tombstones",
+    "/data/vendor/mmdump",
+    "/data/vendor/pddump",
+    "/data/vendor/wifi",
+    "/data/vendor/qms_logs",
+]
+
+# No [stock]: OnePlus publishes no full package at an address the packer
+# takes a recovery partition out of, so the image is built on the recovery
+# partition of the phone's own full package, which is given as --stock.

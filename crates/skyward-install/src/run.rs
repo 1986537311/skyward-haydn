@@ -12,7 +12,7 @@ use crate::fuse::{self, Fault, LocalFile, Mount};
 use crate::image::{self, Image, ImageKind, Layout, Place, Target};
 use crate::keep::Kept;
 use crate::ota::{self, Log, Status};
-use crate::package::{self, Build, Package, Phone, Update};
+use crate::package::{self, Build, Package, Phone, PhoneCheck, Update};
 use crate::script::{self, Bar, Request};
 use crate::signature::{self, Verdict};
 use crate::{Command, Event, Failure, Options, Outcome, Reflash, Refusal, Stage, ENGINE_LOG, SCRIPT_LOG};
@@ -564,7 +564,7 @@ fn describe(package: &Package) -> String {
 
 fn update_system<S>(ctx: &mut Context, mount: &Mount<S>, update: &Update) -> Result<Done> {
     let slot = skyward_vab::current_slot()?.context("not an A/B phone")?;
-    if let Err(refusal) = package::check(update, &phone(slot)?) {
+    if let Err(refusal) = package::check(update, &phone(slot, &ctx.options.phone)?) {
         return Ok(Done::Decided(Outcome::Refused(refusal)));
     }
     if let Some(refusal) = short_of_charge(ctx.origin)? {
@@ -659,8 +659,9 @@ fn remount_metadata() -> Result<()> {
     Ok(())
 }
 
-/// The phone, and the system on it as its mounted partitions tell.
-fn phone(slot: Slot) -> Result<Phone> {
+/// The phone, and the system on it as its mounted partitions tell, checked
+/// against the names the screen says it answers to.
+fn phone(slot: Slot, against: &PhoneCheck) -> Result<Phone> {
     let props = skyward_info::installed_props(slot)?;
     let installed = match (props.get("ro.build.date.utc"), props.get("ro.build.version.security_patch")) {
         (Some(time), Some(patch)) => Some(Build {
@@ -670,7 +671,7 @@ fn phone(slot: Slot) -> Result<Phone> {
         _ => None,
     };
     Ok(Phone {
-        device: prop("ro.product.device").context("ro.product.device is unset")?,
+        against: against.clone(),
         serial: prop("ro.serialno").unwrap_or_default(),
         installed,
     })

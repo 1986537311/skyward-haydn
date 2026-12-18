@@ -31,9 +31,9 @@ const GIVE_BACK: Duration = Duration::from_secs(10);
 const PORT_SWITCH: Duration = Duration::from_secs(5);
 
 enum Message {
-    /// Offer this storage, or none; the sender hears once nothing is under
-    /// way in the storage offered before.
-    Offer(Option<Storage>, Sender<()>),
+    /// Offer these storages, or none; the sender hears once nothing is
+    /// under way in the storages offered before.
+    Offer(Vec<Storage>, Sender<()>),
     Zone(TimeZone),
     Stop,
 }
@@ -113,13 +113,13 @@ impl Service {
         Ok(())
     }
 
-    /// Offer `storage`, or none. Once this returns, nothing the computer
-    /// had under way in the storage offered before goes on: a transfer is
+    /// Offer `storages`, or none. Once this returns, nothing the computer
+    /// had under way in the storages offered before goes on: a transfer is
     /// broken off and long work on files stops.
-    pub fn offer(&self, storage: Option<Storage>) -> Result<()> {
+    pub fn offer(&self, storages: Vec<Storage>) -> Result<()> {
         let (done, given) = mpsc::channel();
         self.stop.store(true, Ordering::Relaxed);
-        self.send(Message::Offer(storage, done))?;
+        self.send(Message::Offer(storages, done))?;
         given.recv_timeout(GIVE_BACK).map_err(|_| anyhow!("the MTP thread has not let go of the storage"))
     }
 
@@ -186,8 +186,8 @@ fn serve(port: &mut Port, mut r: Responder, mut mail: Mailbox) -> Result<()> {
 fn attend(port: &mut Port, r: &mut Responder, mail: &mut Mailbox, transaction: u32) -> Result<bool> {
     while let Some(message) = mail.pending.pop_front() {
         match message {
-            Message::Offer(storage, done) => {
-                let told = r.offer(storage).context("offer the storage")?;
+            Message::Offer(storages, done) => {
+                let told = r.offer(storages).context("offer the storages")?;
                 mail.stop.store(false, Ordering::Relaxed);
                 for e in told {
                     port.event(e.code, transaction, e.param)?;

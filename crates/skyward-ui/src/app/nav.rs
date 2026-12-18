@@ -9,6 +9,7 @@ const WAIT_OR_STOP: Text = texts::toast::back::WAIT_OR_STOP;
 impl App {
     /// Open `screen` over the page shown, sliding in over it.
     pub(super) fn open(&mut self, screen: Screen) {
+        self.drop_shade();
         if self.split_active() {
             self.split.as_mut().expect("split active").key_pane = Pane::Detail;
         }
@@ -17,6 +18,7 @@ impl App {
     }
 
     pub(super) fn push(&mut self, screen: Screen) {
+        self.drop_shade();
         self.stack.push((screen, 0.0, Focus::Unset));
         self.settle_page();
         self.refresh();
@@ -90,6 +92,7 @@ impl App {
     /// and in a place, until it reaches the place's top.
     pub(super) fn back(&mut self, now: u64) -> Vec<Effect> {
         let mut fx = Vec::new();
+        self.drop_shade();
         if self.split_active() && self.stack.len() <= 2 {
             if self.screen() == Screen::Search {
                 let prev = self.split.as_mut().and_then(|sp| sp.before_search.take()).unwrap_or(Screen::About);
@@ -147,6 +150,9 @@ impl App {
         let l = self.state.lang;
         match screen {
             Screen::Mount => self.state.mount_failure = None,
+            // The partition's page went back without opening it: the page
+            // it was to open after it is not waited on any more.
+            Screen::Decrypt => self.state.decrypt_after = None,
             // A slot picked and not switched to is put down.
             Screen::Slot => self.state.next_slot = None,
             // So is a system; the page stays while the boot partitions are
@@ -249,6 +255,23 @@ impl App {
                     return false;
                 }
                 self.state.relabel = None;
+            }
+            // An install under way leaves nothing of the module behind, so
+            // it is stopped before the page goes; the store is read again
+            // once it has.
+            Screen::ModuleInstall if self.state.module_job.is_some() => {
+                let job = self.state.module_job.as_ref().expect("the page shows one");
+                if job.stage.running() {
+                    let stopping = job.stopping;
+                    if !stopping {
+                        self.state.module_job.as_mut().expect("the page shows one").stopping = true;
+                        fx.push(Effect::StopModuleInstall);
+                        self.refresh();
+                    }
+                    self.say(l.pick(WAIT_OR_STOP), now);
+                    return false;
+                }
+                self.state.module_job = None;
             }
             // Work on a partition cannot be stopped halfway. Done, the
             // partition may hold another filesystem, and what is to be done
@@ -358,8 +381,25 @@ impl App {
     /// how it learns which control a user's screen lock is answered with.
     pub(super) fn arrive_at(&mut self, s: Screen) -> Vec<Effect> {
         match s {
+            // A recovery comes up with the data partition closed. A screen
+            // lock kept opens it without a word typed, behind the home page:
+            // the page that opens it stands in front only when there is none
+            // to open it with, or once that one opens nothing.
+            Screen::Home if self.state.data == Data::Closed && !self.state.decrypt_prompted => {
+                self.state.decrypt_prompted = true;
+                if self.state.kept_lock {
+                    return self.open_data();
+                }
+                self.open(Screen::Decrypt);
+                self.arrive_at(Screen::Decrypt)
+            }
+            // The home page's row counts the modules once the partition
+            // they are on is open; a phone whose partition is still closed
+            // has nothing to count, and is asked for nothing.
+            Screen::Home if self.state.modules_reachable() && self.state.modules.is_none() => vec![Effect::ReadModules],
             Screen::Mount => vec![Effect::ReadMounts],
             Screen::Filesystems => vec![Effect::ReadFilesystems],
+            Screen::Modules => vec![Effect::ReadModules],
             Screen::Slot | Screen::Reboot => vec![Effect::ReadSlots],
             Screen::Systems => vec![Effect::ReadSystems],
             Screen::Restore => vec![self.find_backups()],

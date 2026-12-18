@@ -179,6 +179,7 @@ not_mounted = "Не смонтирован"
 locked = "Не расшифрован"
 decrypted = "Расшифрован"
 wiped = "Очищен"
+decrypting = "Расшифровка"
 erased = "Раздел data очищен"
 
 [wipe.part]
@@ -425,6 +426,7 @@ security_title = "Защита"
 password = "Пароль"
 enter_password = "Введите пароль"
 show_password = "Показать пароль"
+
 connect = "Подключить"
 details = "Сведения о сети"
 bands = "Диапазоны"
@@ -572,6 +574,8 @@ failed = "Не удалось сохранить скриншот: {why}"
 not_kept = "Отложенные скриншоты не удалось перенести в галерею: {why}"
 
 [confirm]
+disable_modules = "Свайп, чтобы отключить все"
+install_module = "Свайп, чтобы установить"
 install = "Свайп для установки"
 repair = "Свайп для исправления"
 change = "Свайп для смены"
@@ -594,6 +598,7 @@ switch_and_reboot = "Свайп для переключения и переза�
 remove = "Свайп для удаления"
 
 [page]
+root_modules = "Модули"
 home = "Главная"
 wlan = "Wi-Fi"
 decrypt = "Расшифровка"
@@ -601,6 +606,7 @@ advanced = "Дополнительно"
 settings = "Настройки"
 reboot = "Перезагрузка"
 about = "О телефоне"
+
 specs = "Все параметры"
 logs = "Экспорт журналов"
 screen_timeout = "Отключение экрана"
@@ -661,12 +667,24 @@ vibration = "Вибрация"
 touch_vibration = "Вибрация при касании"
 vibration_intensity = "Сила вибрации"
 general = "Общие"
+
 file_transfer = "Передача файлов"
 file_transfer_note = "Если включено, компьютер может управлять файлами во внутренней памяти после её расшифровки."
 adb = "Отладка по adb"
 adb_note = "Если включено, компьютер получает по adb оболочку root на этом телефоне без PIN-кода или пароля. adb sideload работает и когда отладка выключена."
 debugging = "Отладка"
 about = "Сведения"
+
+security = "Безопасность"
+forget_lock = "Удалить сохранённый пароль"
+forget_lock_note = "При следующем запуске пароль спросят снова."
+lock_deleted = "Сохранённый пароль удалён"
+no_lock = "Сохранённого пароля нет"
+
+forget_wifi = "Удалить сохранённые сети Wi-Fi"
+forget_wifi_note = "Восстановление не подключается к ним само."
+wifi_deleted = "Сохранённые сети Wi-Fi удалены"
+no_wifi = "Сохранённых сетей Wi-Fi нет"
 
 [reboot]
 to = "Перезагрузить в"
@@ -733,6 +751,10 @@ wrong_pattern = "Неверный графический ключ"
 wrong_password = "Неверный PIN-код или пароль"
 try_later = "Повторите попытку позже"
 
+remember = "Запомнить пароль"
+remember_note = "Открывает раздел при запуске"
+lock_forgotten = "Сохранённый пароль не подошёл и удалён"
+
 [decrypt.retry_in]
 one = "Повторите попытку через {n} секунду"
 few = "Повторите попытку через {n} секунды"
@@ -753,11 +775,14 @@ verify_signatures = "Проверять подписи zip"
 verify_signatures_note = "Если включено, устанавливаются только zip, подписанные официальными ключами этого телефона."
 flash_skyward_again = "Прошивать Skyward заново"
 flash_skyward_again_note = "Если включено, Skyward заново записывается в разделы recovery, которые перезаписало обновление системы или прошиваемый zip."
+skip_device_check = "Пропускать проверку модели"
+skip_device_check_note = "Если включено, пакет устанавливается без проверки, что он предназначен для этого телефона; пакет для другого телефона может лишить этот телефон возможности загрузиться."
 
 [install.title]
 from_computer = "Установка с компьютера"
 from_storage = "Установка из внутренней памяти"
 from_usb_drive = "Установка с USB-накопителя"
+from_virtual_sd = "Установить с виртуальной SD-карты"
 from_files = "Установка из «Проводника»"
 system_update = "Установка обновления системы"
 security_update = "Установка обновления безопасности"
@@ -766,6 +791,10 @@ rescue = "Режим спасения"
 [place]
 storage = "Внутренняя память"
 usb_drive = "USB-накопитель"
+virtual_sd = "Виртуальная SD-карта"
+virtual_sd_note = "Обе системы читают и пишут на неё"
+virtual_sd_choose = "Выбрать пакет или образ на виртуальной SD-карте"
+virtual_sd_missing = "Виртуальная SD-карта не смонтирована"
 
 [installing]
 update_writing = "Шаг 1 из 3: запись новой системы {p}%"
@@ -962,6 +991,7 @@ in_about = "Настройки > О телефоне"
 in_specs = "Настройки > О телефоне > Все параметры"
 
 [search.keys]
+root_modules = "modules magisk kernelsu sukisu apatch root"
 wlan = "vayfay set internet"
 dual_boot = "dvoynaya zagruzka vtoraya sistema"
 install = "ustanovka ustanovit proshivka proshit"
@@ -1086,6 +1116,7 @@ sizing = "Подсчёт размера резервной копии"
 nothing_saved = "Резервная копия не сохранена."
 saved_to_storage = "Сохранено в Skyward/backups/{name} во внутренней памяти"
 saved_to_usb_drive = "Сохранено в Skyward/backups/{name} на USB-накопителе"
+saved_to_virtual_sd = "Сохранено в Skyward/backups/{name} на виртуальной SD-карте"
 backup_complete = "Копия создана"
 backup_incomplete = "Копия не завершена"
 backup_failed = "Ошибка создания копии"
@@ -1593,3 +1624,38 @@ none = "Здесь нечего устанавливать"
 no_usb_drive = "Нет USB-накопителя"
 connect_usb_drive = "Подключите USB-накопитель через OTG, чтобы увидеть здесь его файлы."
 usb_drive_format = "Используйте USB-накопитель, отформатированный в FAT32 или exFAT. {why}"
+
+# The root solution the installed system runs, and the modules it serves.
+[root_modules]
+reading = "Чтение модулей…"
+unreadable = "Не удаётся прочитать модули"
+no_root = "Нет root-решения"
+no_root_note = "В системе нет root-решения, которое обслуживает модули: сначала установите Magisk, KernelSU или APatch."
+none = "Модулей нет"
+left_out = "Отключён"
+to_remove = "Будет удалён"
+disable_all_note = "Для случая, когда модуль не даёт системе загрузиться: все модули остаются на месте и снова работают после включения."
+served = "Включён"
+removed = "Удалить"
+
+install = "Установить модуль"
+choose = "Выбор модуля"
+choose_in_storage = "Выбрать модуль во внутренней памяти"
+choose_in_virtual_sd = "Выбрать модуль на виртуальной SD-карте"
+choose_on_usb_drive = "Выбрать модуль на USB-накопителе"
+what = "Архив распакуется в раздел data, и система загрузит модуль при запуске."
+caution = "Не все модули устанавливаются в recovery правильно: используйте осторожно."
+run_script = "Выполнить скрипт модуля"
+run_script_note = "Некоторые скрипты не работают в recovery: отключите, чтобы пропустить."
+unpacking = "Распаковка модуля"
+installing = "Установка модуля"
+installed = "Модуль установлен"
+failed = "Модуль не удалось установить"
+[root_modules.count]
+one = "{n} модуль"
+few = "{n} модуля"
+many = "{n} модулей"
+other = "{n} модуля"
+
+[shade]
+title = "Центр управления"

@@ -6,6 +6,10 @@ use super::*;
 /// Where the USB drive plugged in is shown.
 pub const USB_DRIVE: &str = "/mnt/usb";
 
+/// Where the virtual SD card the multi-system toolbox keeps shows while the
+/// recovery runs, on the phones that have its partition.
+pub const VIRTUAL_SD: &str = "/rannkiSD";
+
 /// What a USB drive plugged in that cannot be read is said to be, and what
 /// is asked for while none is plugged in.
 pub const USB_DRIVE_UNREADABLE: Text = texts::usb_drive::UNREADABLE;
@@ -20,6 +24,10 @@ pub enum Place {
     /// A USB drive plugged into the port, which the runtime shows read
     /// only.
     UsbDrive,
+    /// The virtual SD card of the multi-system toolbox, which both systems
+    /// and the recovery read and write; offered only on the phones that
+    /// have its partition, while the runtime has it mounted.
+    VirtualSd,
 }
 
 /// The USB drive plugged in, as the runtime found it.
@@ -557,11 +565,11 @@ mod tests {
     fn a_file_in_internal_storage_is_chosen_once_the_storage_is_open() {
         let (f, i) = (fonts(), info());
         let mut app = opened(Screen::Install, &f, &i);
-        // Closed, the storage leads to the decrypt page, which comes back.
+        // Closed, the storage leads to the page that opens the partition,
+        // which gives the install page back on its own once it has.
         assert_eq!(tap(&mut app, &f, &i, Action::Open(Screen::Decrypt)), vec![Effect::OpenData]);
         app.data_waiting(None);
-        tap(&mut app, &f, &i, Action::Skip);
-        assert_eq!(app.screen(), Screen::Install);
+        assert_eq!(app.screen(), Screen::Install, "opened, the page goes back to the one under it");
         let storage = Screen::Choose(Place::Storage);
         assert_eq!(tap(&mut app, &f, &i, Action::Open(storage)), vec![Effect::ReadPlace(Place::Storage, String::new())]);
         let listed = vec![

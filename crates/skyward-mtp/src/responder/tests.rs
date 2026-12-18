@@ -34,7 +34,7 @@ fn cmd(code: u16, params: &[u32]) -> Command {
 /// A responder offering `top`, with a session open.
 fn open(top: &Path) -> Responder {
     let mut r = Responder::new(device(), TimeZone::UTC, Arc::default());
-    assert!(r.offer(Some(storage(top))).unwrap().is_empty(), "no session to tell");
+    assert!(r.offer(vec![storage(top)]).unwrap().is_empty(), "no session to tell");
     assert_eq!(r.answer(&cmd(op::OPEN_SESSION, &[1]), None).code, response::OK);
     r
 }
@@ -148,7 +148,7 @@ fn the_device_says_what_it_is_and_does_without_a_session() {
 fn a_session_opens_once_and_the_storage_needs_one() {
     let at = scratch("session");
     let mut r = Responder::new(device(), TimeZone::UTC, Arc::default());
-    r.offer(Some(storage(&at))).unwrap();
+    r.offer(vec![storage(&at)]).unwrap();
     assert_eq!(r.answer(&cmd(op::GET_STORAGE_IDS, &[]), None).code, response::SESSION_NOT_OPEN);
     assert_eq!(r.answer(&cmd(op::OPEN_SESSION, &[]), None).code, response::INVALID_PARAMETER);
     assert_eq!(r.answer(&cmd(op::OPEN_SESSION, &[7]), None).code, response::OK);
@@ -180,8 +180,8 @@ fn entries_keep_their_handles_from_one_session_and_connection_to_the_next() {
     r.disconnected();
     assert_eq!(r.answer(&cmd(op::OPEN_SESSION, &[2]), None).code, response::OK);
     assert_eq!(info(&mut r, a).name, "a.txt", "the handle the last session had still names the file");
-    r.offer(None).unwrap();
-    r.offer(Some(storage(&at))).unwrap();
+    r.offer(Vec::new()).unwrap();
+    r.offer(vec![storage(&at)]).unwrap();
     assert_eq!(r.answer(&cmd(op::GET_OBJECT_INFO, &[a]), None).code, response::INVALID_OBJECT_HANDLE, "a storage offered again starts afresh");
     fs::remove_dir_all(&at).unwrap();
 }
@@ -190,10 +190,10 @@ fn entries_keep_their_handles_from_one_session_and_connection_to_the_next() {
 fn an_open_session_is_told_as_the_storage_goes_and_comes() {
     let at = scratch("offer");
     let mut r = open(&at);
-    assert_eq!(r.offer(None).unwrap(), [Event { code: event::STORE_REMOVED, param: STORAGE_ID }]);
+    assert_eq!(r.offer(Vec::new()).unwrap(), [Event { code: event::STORE_REMOVED, param: STORAGE_ID }]);
     assert_eq!(dataset(r.answer(&cmd(op::GET_STORAGE_IDS, &[]), None)), [0, 0, 0, 0]);
     assert_eq!(r.answer(&cmd(op::GET_OBJECT_HANDLES, &[0xFFFF_FFFF, 0, 0xFFFF_FFFF]), None).code, response::INVALID_STORAGE_ID);
-    assert_eq!(r.offer(Some(storage(&at))).unwrap(), [Event { code: event::STORE_ADDED, param: STORAGE_ID }]);
+    assert_eq!(r.offer(vec![storage(&at)]).unwrap(), [Event { code: event::STORE_ADDED, param: STORAGE_ID }]);
     assert!(handles(&mut r, 0xFFFF_FFFF, 0).is_empty());
     fs::remove_dir_all(&at).unwrap();
 }
@@ -508,4 +508,42 @@ fn device_properties_are_described_read_and_set() {
     let set_battery = cmd(op::SET_DEVICE_PROP_VALUE, &[u32::from(device::BATTERY_LEVEL)]);
     assert_eq!(r.answer(&set_battery, Some(&[50])).code, response::DEVICE_PROP_NOT_SUPPORTED);
     assert_eq!(r.answer(&cmd(op::GET_DEVICE_PROP_DESC, &[0x5011]), None).code, response::DEVICE_PROP_NOT_SUPPORTED);
+}
+
+#[test]
+fn two_storages_are_told_and_a_file_goes_to_the_one_named() {
+    let first = scratch("two-internal");
+    let second = scratch("two-card");
+    fs::write(first.join("inside.txt"), b"in").unwrap();
+    let mut r = Responder::new(device(), TimeZone::UTC, Arc::default());
+    r.offer(vec![storage(&first), Storage { top: second.clone(), description: "Virtual SD card".into() }]).unwrap();
+    assert_eq!(r.answer(&cmd(op::OPEN_SESSION, &[1]), None).code, response::OK);
+    let ids = dataset(r.answer(&cmd(op::GET_STORAGE_IDS, &[]), None));
+    let mut rd = Reader::new(&ids);
+    let ids: Vec<u32> = (0..rd.u32().unwrap()).map(|_| rd.u32().unwrap()).collect();
+    assert_eq!(ids, [STORAGE_ID, STORAGE_ID + 1]);
+
+    let inside = find(&mut r, 0xFFFF_FFFF, "inside.txt");
+    let bytes = dataset(r.answer(&cmd(op::GET_OBJECT_INFO, &[inside]), None));
+    assert_eq!(Reader::new(&bytes).u32(), Some(STORAGE_ID), "the first file is in the first storage");
+
+    // A file sent to the second storage's top lands there, not in the first.
+    let info_cmd = cmd(op::SEND_OBJECT_INFO, &[STORAGE_ID + 1, PARENT_ROOT]);
+    r.incoming(&info_cmd);
+    let made = r.answer(&info_cmd, Some(&object_info(format::TEXT, 4, "card.txt", "20261021T121500")));
+    assert_eq!(made.code, response::OK, "{:?}", made.why);
+    let (id, parent, h) = (made.params[0], made.params[1], made.params[2]);
+    assert_eq!((id, parent), (STORAGE_ID + 1, PARENT_ROOT));
+    let send_cmd = cmd(op::SEND_OBJECT, &[]);
+    let Incoming::File { mut file, .. } = r.incoming(&send_cmd) else { panic!("the contents go into a file") };
+    file.write_all(b"card").unwrap();
+    drop(file);
+    assert_eq!(r.received(&send_cmd, Received::Done(4)).unwrap().code, response::OK);
+    assert_eq!(fs::read(second.join("card.txt")).unwrap(), b"card");
+    assert!(!first.join("card.txt").exists());
+    let bytes = dataset(r.answer(&cmd(op::GET_OBJECT_INFO, &[h]), None));
+    assert_eq!(Reader::new(&bytes).u32(), Some(STORAGE_ID + 1));
+
+    fs::remove_dir_all(&first).unwrap();
+    fs::remove_dir_all(&second).unwrap();
 }

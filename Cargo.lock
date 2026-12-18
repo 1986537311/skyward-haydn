@@ -2486,6 +2486,7 @@ dependencies = [
  "skyward-net",
  "skyward-omapi",
  "skyward-programs",
+ "skyward-root",
  "skyward-sys",
  "skyward-systems",
  "skyward-ui",
@@ -2717,6 +2718,7 @@ dependencies = [
  "skyward-info",
  "skyward-install",
  "skyward-net",
+ "skyward-root",
  "skyward-systems",
  "skyward-ui",
  "skyward-vab",
@@ -2734,6 +2736,16 @@ dependencies = [
  "skyward-omapi",
  "skyward-sys",
  "tempfile",
+]
+
+[[package]]
+name = "skyward-root"
+version = "0.6.1"
+dependencies = [
+ "anyhow",
+ "libc",
+ "tempfile",
+ "zip 8.6.0",
 ]
 
 [[package]]
@@ -2800,6 +2812,7 @@ dependencies = [
  "skyward-info",
  "skyward-install",
  "skyward-net",
+ "skyward-root",
  "skyward-systems",
  "skyward-vab",
  "svgtypes",

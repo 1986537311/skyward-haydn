@@ -339,6 +339,7 @@ fn info() -> DeviceInfo {
     DeviceInfo {
         model: "Xiaomi 13 Ultra".into(),
         codename: "ishtar".into(),
+        names: vec!["ishtar".into()],
         soc: None,
         cpu: Some(Cpu { cores: 8, max_khz: Some(3_187_200) }),
         ram_kib: Some(15_556_972),
