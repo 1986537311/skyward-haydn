@@ -350,7 +350,8 @@ impl<'a> StringPool<'a> {
                 return None;
             }
             let bytes = self.data.get(after_len..end)?;
-            let decoded = char::decode_utf16(bytes.chunks_exact(2).map(|pair| u16::from_le_bytes([pair[0], pair[1]]))).collect::<Result<String, _>>().ok()?;
+            let units = (0..units).map(|k| u16::from_le_bytes([bytes[k * 2], bytes[k * 2 + 1]]));
+            let decoded = char::decode_utf16(units).collect::<Result<String, _>>().ok()?;
             Some(decoded)
         }
     }
@@ -586,11 +587,9 @@ impl<'a> Table<'a> {
                         global = StringPool::parse(data, at);
                     }
                 }
-                0x0200 => {
-                    if chunk.header >= 284 {
-                        let id = u32_at(data, at + 8)? as u8;
-                        packages.push(PackageRef { base: at, header: chunk.header, size: chunk.size, id });
-                    }
+                0x0200 if chunk.header >= 284 => {
+                    let id = u32_at(data, at + 8)? as u8;
+                    packages.push(PackageRef { base: at, header: chunk.header, size: chunk.size, id });
                 }
                 _ => {}
             }
@@ -765,7 +764,7 @@ fn locale_rank(data: &[u8], at: usize, size: usize) -> u8 {
     }
 }
 
-fn config_field<'a>(data: &'a [u8], at: usize, size: usize, offset: usize, len: usize) -> &'a [u8] {
+fn config_field(data: &[u8], at: usize, size: usize, offset: usize, len: usize) -> &[u8] {
     if size >= offset + len {
         data.get(at + offset..at + offset + len).unwrap_or(&[])
     } else {
