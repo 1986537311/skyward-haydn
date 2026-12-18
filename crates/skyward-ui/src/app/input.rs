@@ -44,6 +44,19 @@ impl App {
             }
             return Vec::new();
         }
+        // A finger on the launch screen ends it at once: the unlock page or
+        // the home page comes up without waiting out the wordmark, and the
+        // finger is left on the glass so the tap does not land on the page.
+        if self.screen() == Screen::Splash {
+            if down {
+                let fx = self.splash_done();
+                self.stir(now);
+                self.finger = Some(finger);
+                self.drag = Drag::Waking;
+                return fx;
+            }
+            return Vec::new();
+        }
         // A finger on the glass puts the keys' light out, whatever a key
         // held down was doing comes to nothing, and a page sliding comes to
         // rest.

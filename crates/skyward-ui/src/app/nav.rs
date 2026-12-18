@@ -655,6 +655,22 @@ mod tests {
     }
 
     #[test]
+    fn a_tap_on_the_launch_screen_brings_the_unlock_page_up_at_once() {
+        let (f, i) = (fonts(), info());
+        let mut app = App::new(Screen::Splash, W, H, PPD);
+        app.arrive();
+        app.data_waiting(Some((0, Keys::Digits)));
+        app.tick(0);
+        // A finger on the wordmark ends the splash before its 2.2 s are up,
+        // and the finger does not land on the unlock page that came up.
+        let fx = app.touch(Touch::Down(0, W as f32 / 2.0, H as f32 / 2.0), &f, 0);
+        assert_eq!(app.screen(), Screen::Decrypt, "the unlock page comes up at once");
+        assert!(fx.is_empty());
+        app.touch(Touch::Up(0), &f, 0);
+        assert_eq!(app.screen(), Screen::Decrypt, "the tap is left on the glass, not on the page");
+    }
+
+    #[test]
     fn every_unfinished_entry_now_opens_its_page() {
         let (f, i) = (fonts(), DeviceInfo { slot: Some(Slot::B), ..info() });
         let routes: [(Screen, Screen); 28] = [
