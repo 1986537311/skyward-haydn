@@ -122,6 +122,11 @@ system's own init scripts and service descriptions; what is read has been checke
 against each model's stock firmware, and how those programs run on these models has
 not been verified.
 
+The Redmi K40 Pro (`haydn`) has Virtual A/B and no recovery partition: its recovery
+resources live in the boot image. Its image is therefore built on the boot partition
+and flashed to `boot`, and it does not have dual boot, which needs an `init_boot`
+partition the phone lacks.
+
 | Device | Codename | Built on |
 | --- | --- | --- |
 | 🚧 Xiaomi 13 | `fuxi` | OS3.0.309.0.WMCCNXM (Android 16) |
@@ -142,6 +147,7 @@ not been verified.
 | 🚧 REDMI K90 Ultra | `warsaw` | OS3.0.309.0.WHPCNXM (Android 16) |
 | 🚧 REDMI K100 Pro | `athens` | OS4.0.4.0.XPICNXM (Android 17) |
 | 🚧 REDMI K100 Pro Max | `songyuan` | OS4.0.4.0.XGNCNXM (Android 17) |
+| 🚧 Redmi K40 Pro | `haydn` | OS1.0.15.0.UKKCNXM (Android 14) |
 
 ## Installing Skyward
 
@@ -156,6 +162,17 @@ unzip skyward-v0.6.1-nezha-OS4.0.4.0.XPACNXM.zip
 fastboot flash recovery skyward-v0.6.1-nezha-OS4.0.4.0.XPACNXM.img
 fastboot reboot recovery
 ```
+
+On a phone whose recovery lives in boot, such as the Redmi K40 Pro (`haydn`), flash
+the image to its boot partition instead:
+
+```sh
+fastboot flash boot skyward-v0.6.1-haydn-OS1.0.15.0.UKKCNXM.img
+fastboot reboot recovery
+```
+
+The image keeps the stock boot ramdisk's normal boot files and kernel, so the
+system boots from the same partition as before.
 
 Afterwards Skyward updates itself over Wi-Fi from its newest release, on the
 Skyward update page in Settings; a newer image, unzipped, also installs from its own
@@ -238,9 +255,11 @@ is built as a static program:
 RUSTFLAGS="-C target-feature=+crt-static" cargo ndk -t arm64-v8a --platform 30 build --release -p skyward-system-init --target-dir target/system-init
 ```
 
-The packer takes the stock recovery partition out of the build's full update
-package on Xiaomi's server, reading only the part of the package the partition is
-in, and checks its SHA-256 against the device file:
+The packer takes the stock partition the recovery is made on out of the build's
+full update package on Xiaomi's server, reading only the part of the package the
+partition is in, and checks its SHA-256 against the device file. That partition is
+`recovery`, unless the device file names the other it lives in with `partition`
+under `[stock]`, as the Redmi K40 Pro names `boot`:
 
 ```sh
 target/release/skyward-pack stock --config devices/nezha.toml --out target/stock/nezha/recovery.img

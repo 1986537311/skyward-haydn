@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 mod avb;
 mod described;
 
-use skyward_bootimg::{BootImage, Ramdisk};
+use skyward_bootimg::{BootImage, Compression, Ramdisk};
 
 /// Builds Skyward recovery images from a device's own stock images.
 #[derive(Parser)]
@@ -39,13 +39,14 @@ enum Cmd {
         #[arg(long)]
         out: PathBuf,
     },
-    /// Build a Skyward recovery image on top of the device's stock recovery:
-    /// its init, adbd, SELinux policy and libraries stay, the recovery
-    /// service becomes Skyward. The image fills the whole partition and ends
-    /// in an unsigned AVB footer of its own.
+    /// Build a Skyward recovery image on top of the partition the phone's
+    /// recovery is in: its init, adbd, SELinux policy and libraries stay,
+    /// the recovery service becomes Skyward. The image fills the whole
+    /// partition and ends in an unsigned AVB footer of its own.
     Recovery {
-        /// The device's stock recovery image: the whole partition, as the
-        /// phone or a full update package holds it, ending in its AVB footer.
+        /// The partition image the recovery is made on: the whole partition,
+        /// as the phone or a full update package holds it, ending in its AVB
+        /// footer.
         #[arg(long)]
         stock: PathBuf,
         /// Skyward built for the device (aarch64-linux-android).
@@ -73,15 +74,15 @@ enum Cmd {
     },
     /// Print the stock build a device's recovery is made on, as lines of
     /// name=value: its version, where its full update package is, and the
-    /// SHA-256 of the recovery partition in that package. Given somewhere
-    /// to write it, also take that partition out of the package on its
-    /// server, reading only what the partition takes, and write it there
-    /// once its SHA-256 is that one.
+    /// SHA-256 of the partition the recovery is made on in that package.
+    /// Given somewhere to write it, also take that partition out of the
+    /// package on its server, reading only what the partition takes, and
+    /// write it there once its SHA-256 is that one.
     Stock {
         /// The device configuration, devices/<codename>.toml.
         #[arg(long)]
         config: PathBuf,
-        /// Where to write the stock recovery image.
+        /// Where to write the stock partition image.
         #[arg(long)]
         out: Option<PathBuf>,
     },
@@ -117,7 +118,8 @@ fn main() -> Result<()> {
         }
         Cmd::Repack { image, out } => {
             let mut img = BootImage::read(&image)?;
-            img.ramdisk = Ramdisk::decode(&img.ramdisk)?.encode()?;
+            let compression = Compression::of(&img.ramdisk)?;
+            img.ramdisk = Ramdisk::decode(&img.ramdisk)?.encode_as(compression)?;
             write(&out, &img, &img.to_bytes()?)
         }
         Cmd::Boot { kernel, ramdisk, out } => {
@@ -127,7 +129,12 @@ fn main() -> Result<()> {
         }
         Cmd::Recovery { stock, binary, system_init, config, font, mono, mono_license, out } => {
             let size = partition_size(&stock)?;
+            let partition = {
+                let cfg = skyward_config::DeviceConfig::load(&config)?;
+                cfg.stock.as_ref().map_or("recovery", |s| s.partition.as_str()).to_string()
+            };
             let mut img = BootImage::read(&stock)?;
+            let compression = Compression::of(&img.ramdisk)?;
             let mut rd = Ramdisk::decode(&img.ramdisk)?;
             // A stock recovery ramdisk has no third-party tree; refuse to build
             // on top of another custom recovery.
@@ -135,7 +142,6 @@ fn main() -> Result<()> {
                 anyhow::bail!("{} holds {}, which is not a stock recovery", stock.display(), e.name);
             }
             let read = |p: &PathBuf| std::fs::read(p).with_context(|| format!("read {}", p.display()));
-            skyward_config::DeviceConfig::load(&config)?;
             rd.replace(paths::RECOVERY, read(&binary)?)?;
             // Install scripts look for the commands a stock recovery lacks
             // among its programs, and its unzip there too, a link to ziptool
@@ -168,7 +174,7 @@ fn main() -> Result<()> {
             let mut props = without(stock_props, &BUILD_VERSION);
             props.extend_from_slice(b"\nro.secure=0\nro.adb.secure=0\nro.debuggable=1\nro.ota.allow_downgrade=true\n");
             rd.replace(paths::PROP_DEFAULT, props)?;
-            img.ramdisk = rd.encode()?;
+            img.ramdisk = rd.encode_as(compression)?;
             let bytes = img.to_bytes()?;
             // The bootloader holds the rollback index of each partition
             // against the one stored on the phone: the stock recovery set
@@ -176,7 +182,7 @@ fn main() -> Result<()> {
             // below it is refused as a rollback even unlocked.
             let rollback_index = avb::stock_rollback_index(&std::fs::read(&stock).with_context(|| format!("read {}", stock.display()))?)
                 .with_context(|| format!("{} has no vbmeta image the rollback index is read of", stock.display()))?;
-            write(&out, &img, &avb::footed(&bytes, "recovery", size, &Sha256::digest(&bytes), rollback_index)?)
+            write(&out, &img, &avb::footed(&bytes, &partition, size, &Sha256::digest(&bytes), rollback_index)?)
         }
         Cmd::Stock { config, out } => {
             let stock = skyward_config::DeviceConfig::load(&config)?.stock.with_context(|| format!("{} names no stock build", config.display()))?;
@@ -194,19 +200,17 @@ fn main() -> Result<()> {
     }
 }
 
-/// The partition a recovery is made on, as a full update package names it.
-const RECOVERY: &str = "recovery";
-
-/// Take the recovery partition out of the stock build's full update package
-/// on its server, reading only what that partition takes of it, and write it
-/// to `out` once its SHA-256 is the one the configuration names.
+/// Take the partition a recovery is made on out of the stock build's full
+/// update package on its server, reading only what that partition takes of
+/// it, and write it to `out` once its SHA-256 is the one the configuration
+/// names.
 fn take_stock_recovery(stock: &skyward_config::Stock, out: &Path) -> Result<()> {
     let parent = out.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
     std::fs::create_dir_all(parent).with_context(|| format!("make {}", parent.display()))?;
     // Taken out beside where it goes, so it is moved there whole.
     let work = tempfile::Builder::new().prefix(".stock").tempdir_in(parent).with_context(|| format!("make a folder in {}", parent.display()))?;
     let payload = unpayload::Payload::open_url(&stock.package).with_context(|| format!("open {}", stock.package))?;
-    let options = unpayload::ExtractOptions { output_dir: work.path().to_path_buf(), partitions: vec![RECOVERY.into()], ..Default::default() };
+    let options = unpayload::ExtractOptions { output_dir: work.path().to_path_buf(), partitions: vec![stock.partition.clone()], ..Default::default() };
     let report = |event: unpayload::Event<'_>| match event {
         unpayload::Event::Started { partitions } => {
             for (name, bytes) in partitions {
@@ -216,10 +220,10 @@ fn take_stock_recovery(stock: &skyward_config::Stock, out: &Path) -> Result<()> 
         unpayload::Event::Extracted(image) => println!("took {} out: {} bytes", image.partition, image.size),
         unpayload::Event::Progress { .. } => {}
     };
-    let taken = payload.extract(&options, &report).with_context(|| format!("take {RECOVERY} out of {}", stock.package))?;
-    let image = taken.iter().find(|i| i.partition == RECOVERY).with_context(|| format!("{} holds no {RECOVERY} partition", stock.package))?;
+    let taken = payload.extract(&options, &report).with_context(|| format!("take {} out of {}", stock.partition, stock.package))?;
+    let image = taken.iter().find(|i| i.partition == stock.partition).with_context(|| format!("{} holds no {} partition", stock.package, stock.partition))?;
     let sum = hex::encode(image.sha256.as_deref().context("the package's own sum of the image was not checked")?);
-    ensure!(sum == stock.recovery, "the {RECOVERY} partition in {} has the SHA-256 {sum}, where the configuration names {}", stock.package, stock.recovery);
+    ensure!(sum == stock.recovery, "the {} partition in {} has the SHA-256 {sum}, where the configuration names {}", stock.partition, stock.package, stock.recovery);
     std::fs::rename(&image.path, out).with_context(|| format!("move {} to {}", image.path.display(), out.display()))?;
     println!("wrote {} ({} bytes), its SHA-256 the one the configuration names", out.display(), image.size);
     Ok(())
@@ -237,7 +241,7 @@ fn partition_size(stock: &Path) -> Result<usize> {
     }
     ensure!(
         &magic == b"AVBf",
-        "{} does not end in an AVB footer; give the whole recovery partition, as the phone or a full update package holds it",
+        "{} does not end in an AVB footer; give the whole partition the recovery is made on, as the phone or a full update package holds it",
         stock.display()
     );
     Ok(usize::try_from(size)?)

@@ -97,6 +97,8 @@ Skyward 是使用 Rust 编写的 recovery，从零开始编写。
 
 这些机型的镜像按照各自的原厂固件构建，还没有在真机上试过。屏幕、触摸、WLAN 和振动已经配置好。解密 data 分区所需的程序由 Skyward 在手机上从已安装系统的 init 脚本和服务描述中读出，每个机型的读取结果都用原厂固件核对过，这些程序在这些机型上的运行情况还没有验证。
 
+红米 K40 Pro（`haydn`）是 Virtual A/B，没有 recovery 分区，它的 recovery 资源放在 boot 镜像里。因此它的镜像构建在 boot 分区上，也刷入 `boot`；它也没有 `init_boot` 分区，暂时不能使用双系统。
+
 | 机型 | 代号 | 构建所用的系统版本 |
 | --- | --- | --- |
 | 🚧 小米 13 | `fuxi` | OS3.0.309.0.WMCCNXM（Android 16） |
@@ -117,6 +119,7 @@ Skyward 是使用 Rust 编写的 recovery，从零开始编写。
 | 🚧 REDMI K90 Ultra | `warsaw` | OS3.0.309.0.WHPCNXM（Android 16） |
 | 🚧 REDMI K100 Pro | `athens` | OS4.0.4.0.XPICNXM（Android 17） |
 | 🚧 REDMI K100 Pro Max | `songyuan` | OS4.0.4.0.XGNCNXM（Android 17） |
+| 🚧 红米 K40 Pro | `haydn` | OS1.0.15.0.UKKCNXM（Android 14） |
 
 ## 安装 Skyward
 
@@ -128,7 +131,16 @@ fastboot flash recovery skyward-v0.6.1-nezha-OS4.0.4.0.XPACNXM.img
 fastboot reboot recovery
 ```
 
-之后连接 WLAN，就可以在“设置”的“Skyward 更新”页面更新到最新版本，也可以在 Skyward 自己的“安装”页面安装解压出来的新版镜像。打开 **自动重新刷入 Skyward** 之后，系统更新或者刷机包覆盖 recovery 分区的时候，Skyward 会重新刷回这些分区。
+recovery 放在 boot 里的机型（例如红米 K40 Pro `haydn`）把镜像刷入 boot 分区：
+
+```sh
+fastboot flash boot skyward-v0.6.1-haydn-OS1.0.15.0.UKKCNXM.img
+fastboot reboot recovery
+```
+
+镜像保留了原厂 boot ramdisk 里正常启动所需的文件和内核，系统仍由同一个分区启动。
+
+之后连接 WLAN，就可以在“设置”的“Skyward 更新”页面更新到最新版本，也可以在 Skyward 自己的“安装”页面安装解压出来的新版镜像。打开 **自动重新刷入 Skyward** 之后，系统更新或者刷机包覆盖 Skyward 所在的分区的时候，Skyward 会重新刷回这些分区。
 
 Skyward 中的 adb 是 root shell，手机上无需授权：手机处于 recovery 的时候，任何人拿到手机和数据线都能访问其中的存储。在“设置”中关闭 **adb 调试** 之后，adb 不再开启，重新启动后仍然保持关闭，直到再次开启；`adb sideload`、文件传输和 fastboot 在关闭之后照常使用。
 
@@ -166,7 +178,7 @@ cargo build --release -p skyward-pack
 RUSTFLAGS="-C target-feature=+crt-static" cargo ndk -t arm64-v8a --platform 30 build --release -p skyward-system-init --target-dir target/system-init
 ```
 
-打包工具从小米服务器上这个版本的完整更新包中取出原厂 recovery 分区，只读取这个分区所在的部分，并且按照设备配置文件核对 SHA-256：
+打包工具从小米服务器上这个版本的完整更新包中取出构建 recovery 所用的原厂分区，只读取这个分区所在的部分，并且按照设备配置文件核对 SHA-256。这个分区默认是 `recovery`，设备文件可以在 `[stock]` 下用 `partition` 指定其他分区，例如红米 K40 Pro 指定的是 `boot`：
 
 ```sh
 target/release/skyward-pack stock --config devices/nezha.toml --out target/stock/nezha/recovery.img

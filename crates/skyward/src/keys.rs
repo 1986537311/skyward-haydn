@@ -58,6 +58,22 @@ fn read(slot: skyward_vab::Slot, libraries: Option<&Path>) -> Result<Phone> {
         let partition = mounted.iter().find(|m| m.partition == named).with_context(|| format!("{named} is not mounted"))?;
         partitions.push(Partition::mounted(name, &partition.mount_point));
     }
+    // A phone whose installed system keeps the directory for hardware
+    // services on its system partition, and not on one of the partitions
+    // above, has it nowhere a recovery can read unless that partition is
+    // read too. The installed system's own scripts name its programs under
+    // /system, so the partition is read as system while its root is where
+    // the installed system is mounted.
+    let has_directory = |at: &Path| at.join("etc/init/hwservicemanager.rc").is_file();
+    let named = |prefix: &str| mounted.iter().find(|m| m.partition.starts_with(prefix) && m.partition == format!("{prefix}{}", slot.suffix()));
+    let elsewhere = ["system_ext", "vendor", "odm"].iter().any(|name| named(name).is_some_and(|m| has_directory(&m.mount_point)));
+    if !elsewhere && let Some(system) = named("system") {
+        let root = system.mount_point.join("system");
+        let at = if has_directory(&root) { root } else { system.mount_point.clone() };
+        if has_directory(&at) {
+            partitions.insert(0, Partition::mounted("system", at));
+        }
+    }
     Phone::read(partitions, properties, libraries)
 }
 

@@ -43,11 +43,24 @@ const HOME: &str = "/skyward/run/supplicant";
 const WIFI: u32 = 1010;
 
 /// How long the driver may take to make its interface, the chip's firmware
-/// loading meanwhile.
-const INTERFACE_WAIT: Duration = Duration::from_secs(20);
+/// loading and the platform's cold boot meanwhile.
+const INTERFACE_WAIT: Duration = Duration::from_secs(40);
 
 /// How often the interface is looked for, and asked to be taken up.
 const INTERFACE_POLL: Duration = Duration::from_millis(100);
+
+/// How long the platform driver may take to become ready for the WLAN
+/// driver's own modules, once its switches have told it to start.
+const MODULE_WAIT: Duration = Duration::from_secs(20);
+
+/// How often those modules are tried again while the platform comes up.
+const MODULE_POLL: Duration = Duration::from_millis(500);
+
+/// How long a switch the driver's modules create may take to appear.
+const WRITE_WAIT: Duration = Duration::from_secs(10);
+
+/// How often a switch is looked for while its driver comes up.
+const WRITE_POLL: Duration = Duration::from_millis(100);
 
 /// How long the supplicant may take to open its control socket.
 const SOCKET_WAIT: Duration = Duration::from_secs(10);
@@ -753,11 +766,21 @@ fn bring_up(cfg: &Config, modules: &[PathBuf]) -> Result<()> {
         for file in &cfg.firmware {
             place(file)?;
         }
-        for path in skyward_modules::load(modules, &cfg.modules)? {
+        for path in skyward_modules::load(modules, &cfg.early_modules)? {
+            skyward_sys::kmsg(&format!("loaded {}", path.display()))?;
+        }
+        for w in &cfg.early_writes {
+            write_when_there(&w.path, &w.value, WRITE_WAIT)?;
+        }
+        let loaded = match cfg.early_modules.is_empty() {
+            true => skyward_modules::load(modules, &cfg.modules)?,
+            false => load_when_ready(modules, &cfg.modules, MODULE_WAIT)?,
+        };
+        for path in loaded {
             skyward_sys::kmsg(&format!("loaded {}", path.display()))?;
         }
         for w in &cfg.writes {
-            fs::write(&w.path, &w.value).with_context(|| format!("write {} to {}", w.value, w.path))?;
+            write_until_ready(&w.path, &w.value, INTERFACE_WAIT)?;
         }
     }
     let until = Instant::now() + INTERFACE_WAIT;
@@ -775,6 +798,65 @@ fn bring_up(cfg: &Config, modules: &[PathBuf]) -> Result<()> {
             Ok(()) => return Ok(()),
             Err(e) if !still_coming_up(&e) || Instant::now() >= until => return Err(e),
             Err(_) => thread::sleep(INTERFACE_POLL),
+        }
+    }
+}
+
+/// Load the WLAN driver's own modules, trying again while the platform
+/// driver they sit on finishes starting. A platform that has been told to
+/// start the chip answers the driver's init with an error until it is ready.
+fn load_when_ready(modules: &[PathBuf], names: &[String], wait: Duration) -> Result<Vec<PathBuf>> {
+    let until = Instant::now() + wait;
+    let mut said = false;
+    loop {
+        match skyward_modules::load(modules, names) {
+            Ok(loaded) => return Ok(loaded),
+            Err(e) if Instant::now() < until => {
+                if !said {
+                    skyward_sys::kmsg(&format!("the WLAN driver is not ready yet: {e:#}"))?;
+                    said = true;
+                }
+                thread::sleep(MODULE_POLL);
+            }
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+/// Write `value` to `path`, waiting for `path` to be made if it is not there
+/// yet: the switch a driver's module creates appears only once its probe
+/// has made it.
+fn write_when_there(path: &str, value: &str, wait: Duration) -> Result<()> {
+    let until = Instant::now() + wait;
+    loop {
+        match fs::write(path, value) {
+            Ok(()) => return Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound && Instant::now() < until => {
+                thread::sleep(WRITE_POLL);
+            }
+            Err(e) => return Err(e).with_context(|| format!("write {value} to {path}")),
+        }
+    }
+}
+
+/// Write `value` to `path`, trying again while the driver that owns it is
+/// still starting. The switch that turns the WLAN on refuses a value until
+/// the firmware and host driver are up, which is some seconds after the
+/// files are in place.
+fn write_until_ready(path: &str, value: &str, wait: Duration) -> Result<()> {
+    let until = Instant::now() + wait;
+    let mut said = false;
+    loop {
+        match fs::write(path, value) {
+            Ok(()) => return Ok(()),
+            Err(e) if Instant::now() < until => {
+                if !said {
+                    skyward_sys::kmsg(&format!("the WLAN switch {path} is not ready yet: {e}"))?;
+                    said = true;
+                }
+                thread::sleep(WRITE_POLL);
+            }
+            Err(e) => return Err(e).with_context(|| format!("write {value} to {path}")),
         }
     }
 }

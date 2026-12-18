@@ -182,4 +182,6 @@ mod tests {
     fn strips_paths_to_basenames() {
         assert_eq!(basename("kernel/drivers/foo/bar.ko"), "bar.ko");
     }
+
+
 }

@@ -93,7 +93,7 @@ struct Backlight {
 }
 
 impl Backlight {
-    fn open() -> Result<Self> {
+    fn open(fallback: Option<u32>) -> Result<Self> {
         let mut dirs: Vec<PathBuf> = fs::read_dir("/sys/class/backlight")
             .context("read /sys/class/backlight")?
             .map(|e| e.map(|e| e.path()))
@@ -113,7 +113,10 @@ impl Backlight {
                 .parse()
                 .with_context(|| format!("parse {name}"))
         };
-        let top = normal_max(read("max_brightness")?)?;
+        let top = match normal_max(read("max_brightness")?) {
+            Ok(top) => top,
+            Err(e) => fallback.ok_or(e)?,
+        };
         let level = read("brightness")?;
         Ok(Backlight { path: dir.join("brightness"), top, level })
     }
@@ -1450,7 +1453,7 @@ impl<'a> Pages<'a> {
                 None
             }
         };
-        let backlight = match Backlight::open() {
+        let backlight = match Backlight::open(cfg.display.backlight_max) {
             Ok(backlight) => Some(backlight),
             Err(e) => {
                 skyward_sys::kmsg(&format!("the backlight did not open, and the panel stays as bright as it is: {e:#}"))?;
@@ -1564,14 +1567,16 @@ impl<'a> Pages<'a> {
             }
         };
         app.state.phone_logs = cfg.wipe.logs.len();
-        // Skyward lives in a recovery partition of each slot where the phone
-        // has them, and the install page then offers to keep it there. Such a
+        // Skyward lives in the recovery partition of each slot where the
+        // phone has them, and in boot where its recovery resources live
+        // there; the install page then offers to keep it where it is. Such a
         // phone holds a second system where it also has boot and init_boot
         // partitions in both slots, which a switch writes.
         let by_name = Path::new(skyward_block::BY_NAME);
         let both = |base: &str| -> Result<bool> { Ok(by_name.join(format!("{base}_a")).try_exists()? && by_name.join(format!("{base}_b")).try_exists()?) };
-        app.state.recovery_partitions = both("recovery")?;
-        app.state.dual_boot = app.state.recovery_partitions && both("boot")? && both("init_boot")?;
+        let recovery_partitions = both("recovery")?;
+        app.state.recovery_partitions = recovery_partitions || both("boot")?;
+        app.state.dual_boot = recovery_partitions && both("boot")? && both("init_boot")?;
         // The second system's work; the systems are read at once, for the home
         // page to name the one that starts, once a switch cut off before is
         // finished.

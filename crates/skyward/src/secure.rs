@@ -34,6 +34,10 @@ const PHONE_DESCRIPTION: &str = "phone.xml";
 /// The name init knows the service directory by, and the program it runs.
 const DIRECTORY_SERVICE: &str = "servicemanager";
 const DIRECTORY_PROGRAM: &str = "/system/bin/servicemanager";
+/// The installed system's own service directory, where the recovery's
+/// carries neither the libraries nor the build of it the phone's programs
+/// were made for.
+const DIRECTORY_INSTALLED: &str = "/mnt/system/system/bin/servicemanager";
 
 /// Where init says which process each of its services runs as, one
 /// property per service, the service's name following this.
@@ -193,6 +197,100 @@ fn image(file: &Path) -> Result<(u64, u64)> {
     Ok((start, entry.size()))
 }
 
+/// Let a program of the installed system, run from where it is mounted,
+/// load the libraries of the installed system and of the runtime it was
+/// built for, not the recovery's own under the same names. The loader
+/// reads its namespaces by where the program is, so a namespace of its own
+/// is added for the installed system's programs under `/mnt/system/system`.
+pub fn use_installed_libraries() -> Result<()> {
+    let installed = "/mnt/system/system";
+    if !Path::new(installed).join("lib64").is_dir() {
+        return Ok(());
+    }
+    let file = Path::new("/linkerconfig/ld.config.txt");
+    let text = match fs::read_to_string(file) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e).with_context(|| format!("read {}", file.display())),
+    };
+    let mapping = format!("dir.installed = {installed}/bin");
+    if text.contains(&mapping) {
+        return Ok(());
+    }
+    let mut out = String::new();
+    out.push_str(&mapping);
+    out.push('\n');
+    out.push_str(&text);
+    out.push_str("\n[installed]\n");
+    out.push_str("namespace.default.isolated = false\n");
+    let paths = [
+        format!("{installed}/${{LIB}}"),
+        format!("{installed}/${{LIB}}/bootstrap"),
+        "/apex/com.android.runtime/${LIB}/bionic".to_string(),
+        "/apex/com.android.runtime/${LIB}".to_string(),
+        "/mnt/system_ext/${LIB}".to_string(),
+        "/system/${LIB}".to_string(),
+        "/vendor/${LIB}".to_string(),
+    ];
+    for (at, path) in paths.iter().enumerate() {
+        let assign = if at == 0 { "=" } else { "+=" };
+        out.push_str(&format!("namespace.default.search.paths {assign} {path}\n"));
+    }
+    fs::write(file, out).with_context(|| format!("write {}", file.display()))?;
+    Ok(())
+}
+
+/// The service directory's process, whichever program it was started as.
+fn directory_running() -> Option<u32> {
+    crate::services::running(DIRECTORY_PROGRAM).or_else(|| crate::services::running(DIRECTORY_INSTALLED))
+}
+
+/// Have the service directory running before anything asks it whether it
+/// knows a service. A recovery whose own directory carries no binder
+/// libraries, as the K40 Pro's does not, runs the installed system's own
+/// under the name init starts it by: init's service is handed a small
+/// script that sets the installed libraries and the loader, then becomes
+/// that program.
+fn ensure_directory() -> Result<()> {
+    let installed = !Path::new("/system/lib64/libbinder.so").exists() && Path::new(DIRECTORY_INSTALLED).is_file();
+    if installed {
+        // The directory is the installed system's own program, which
+        // carries the system's libbinder and turns away a call marked as
+        // the recovery's.
+        skyward_binder::service::use_system_directory();
+    }
+    if directory_running().is_some() {
+        return Ok(());
+    }
+    if installed {
+        let loader = Path::new(EARLY_LOADER);
+        if fs::symlink_metadata(loader).is_err() {
+            let from = bundle(RUNTIME_BUNDLE)?
+                .map(|at| at.join(BUNDLE_LOADER))
+                .filter(|p| p.is_file())
+                .unwrap_or_else(|| PathBuf::from("/system/bin/linker64"));
+            if let Some(dir) = loader.parent() {
+                fs::create_dir_all(dir).with_context(|| format!("make {}", dir.display()))?;
+                fs::set_permissions(dir, std::os::unix::fs::PermissionsExt::from_mode(0o755)).with_context(|| format!("open {} to every user", dir.display()))?;
+            }
+            std::os::unix::fs::symlink(&from, loader).with_context(|| format!("point {} at {}", loader.display(), from.display()))?;
+        }
+        let script = format!(
+            "#!/system/bin/sh\nexport LD_LIBRARY_PATH=/mnt/system/system/lib64:/mnt/system/system/lib64/bootstrap:/system/lib64:/vendor/lib64\nexec {DIRECTORY_INSTALLED} \"$@\"\n"
+        );
+        fs::write(DIRECTORY_PROGRAM, script).with_context(|| format!("write {DIRECTORY_PROGRAM}"))?;
+        fs::set_permissions(DIRECTORY_PROGRAM, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+            .with_context(|| format!("open {} to every user", DIRECTORY_PROGRAM))?;
+    }
+    skyward_sys::set_prop("ctl.start", DIRECTORY_SERVICE).context("have init start the service directory")?;
+    let until = Instant::now() + REGISTER_TIMEOUT;
+    while !crate::services::reachable() {
+        ensure!(Instant::now() < until, "the service directory did not start");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    Ok(())
+}
+
 /// Tell the phone's service directory of the services in `wanted`, which
 /// the phone's own programs register and the recovery itself may serve.
 /// The directory turns away a hardware service the running system does
@@ -228,6 +326,7 @@ pub fn publish_descriptions(wanted: &[String]) -> Result<()> {
     fs::write(&to, skyward_programs::description::offering(&untold)?).with_context(|| format!("write {}", to.display()))?;
     fs::set_permissions(&to, std::os::unix::fs::PermissionsExt::from_mode(0o644)).with_context(|| format!("let every user read {}", to.display()))?;
     let rewritten = say_framework(into)?;
+    ensure_directory()?;
     // The directory reads the descriptions once and keeps to them, so one
     // that read them before these were written has to start again to see
     // these. One an earlier run of the recovery service had start again
@@ -248,7 +347,7 @@ pub fn publish_descriptions(wanted: &[String]) -> Result<()> {
         // those services again, as the installed system's init does
         // whenever its directory restarts.
         let registered = registered()?;
-        let was = crate::services::running(DIRECTORY_PROGRAM);
+        let was = directory_running();
         skyward_sys::set_prop("ctl.restart", DIRECTORY_SERVICE).context("have the service directory start again")?;
         answering_again(was)?;
         register_again(&registered)?;
@@ -259,7 +358,7 @@ pub fn publish_descriptions(wanted: &[String]) -> Result<()> {
 /// What has registered with the service directory, each with the init
 /// service whose process serves it; the directory's own entry is left out.
 fn registered() -> Result<Vec<(String, String)>> {
-    let Some(directory) = crate::services::running(DIRECTORY_PROGRAM) else { return Ok(Vec::new()) };
+    let Some(directory) = directory_running() else { return Ok(Vec::new()) };
     let binder = skyward_binder::driver::Binder::open()?;
     let started = skyward_sys::props(SERVICE_PIDS);
     let mut out = Vec::new();
@@ -337,7 +436,7 @@ fn say_framework(dir: &Path) -> Result<usize> {
 fn answering_again(was: Option<u32>) -> Result<()> {
     let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
     loop {
-        let now = crate::services::running(DIRECTORY_PROGRAM);
+        let now = directory_running();
         // Looking the directory up in itself answers nothing, and that it
         // answers at all is the whole question.
         if now.is_some() && now != was && crate::services::reachable() {

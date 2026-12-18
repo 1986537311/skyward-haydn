@@ -413,6 +413,15 @@ pub fn device(dir: &Path, name: &str, slot: Slot) -> PathBuf {
     dir.join(format!("{name}{}", slot.suffix()))
 }
 
+/// The partition this phone's recovery lives in, as the links in `dir`
+/// name it: `recovery` where the phone has a recovery partition, and `boot`
+/// where its recovery resources are carried in the boot image, as on
+/// phones with Virtual A/B and no recovery partition.
+pub fn recovery_partition(dir: &Path) -> &'static str {
+    let holds = |name: &str| dir.join(name).exists();
+    if ["recovery_a", "recovery_b", "recovery"].into_iter().any(holds) { "recovery" } else { "boot" }
+}
+
 /// Where a partition an image can go to is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Place {

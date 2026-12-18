@@ -1,6 +1,6 @@
 //! A newer build of Skyward, as its release zips it: the image in the zip,
-//! checked to be Skyward for this phone, and the recovery partitions it
-//! goes into, those of the slot that starts next and of any other slot
+//! checked to be Skyward for this phone, and the partition that holds this
+//! recovery, written in the slot that starts next and in any other slot
 //! that holds Skyward.
 
 use crate::image;
@@ -9,8 +9,6 @@ use skyward_vab::Slot;
 use std::fs::File;
 use std::io::{Cursor, Read, Seek};
 use std::path::{Path, PathBuf};
-
-const PARTITION: &str = "recovery";
 
 /// The image the zip at `path` holds, its only entry, read whole.
 pub fn unzip(path: &Path) -> Result<Vec<u8>> {
@@ -39,13 +37,15 @@ pub fn check(image: &[u8], codename: &str) -> Result<()> {
     Ok(())
 }
 
-/// The slots whose recovery partition, among the links in `dir`, the newer
-/// build goes into, slot A first: `next`, the slot that starts next, and
-/// any other whose partition holds Skyward now, any build of it.
+/// The slots whose partition that holds this recovery, among the links in
+/// `dir`, the newer build goes into, slot A first: `next`, the slot that
+/// starts next, and any other whose partition holds Skyward now, any build
+/// of it.
 pub fn slots(dir: &Path, next: Slot) -> Result<Vec<Slot>> {
+    let partition = image::recovery_partition(dir);
     let mut slots = Vec::new();
     for slot in [Slot::A, Slot::B] {
-        let path = image::device(dir, PARTITION, slot);
+        let path = image::device(dir, partition, slot);
         let mut file = File::open(&path).with_context(|| format!("open {}", path.display()))?;
         image::drop_cache(&file).with_context(|| format!("drop the cached pages of {}", path.display()))?;
         if slot == next || image::is_skyward(&mut file).with_context(|| format!("look into {}", path.display()))? {
@@ -55,10 +55,12 @@ pub fn slots(dir: &Path, next: Slot) -> Result<Vec<Slot>> {
     Ok(slots)
 }
 
-/// Write `image` into the recovery partitions of `slots`, among the links
-/// in `dir`, and read each back; `progress` hears the bytes so far, of all.
+/// Write `image` into the partition of `slots` that holds this recovery,
+/// among the links in `dir`, and read each back; `progress` hears the
+/// bytes so far, of all.
 pub fn write(dir: &Path, image: &[u8], slots: &[Slot], progress: &mut dyn FnMut(u64, u64)) -> Result<()> {
-    let devices: Vec<PathBuf> = slots.iter().map(|&slot| image::device(dir, PARTITION, slot)).collect();
+    let partition = image::recovery_partition(dir);
+    let devices: Vec<PathBuf> = slots.iter().map(|&slot| image::device(dir, partition, slot)).collect();
     image::flash(&mut Cursor::new(image), image.len() as u64, &devices, progress)
 }
 
@@ -135,5 +137,28 @@ mod tests {
         assert_eq!(told.last(), Some(&(total, total)), "written and read back");
         assert_eq!(&std::fs::read(dir.path().join("recovery_a")).unwrap()[..newer.len()], &newer[..]);
         assert_eq!(&std::fs::read(dir.path().join("recovery_b")).unwrap()[..stock.len()], &stock[..], "the other slot left alone");
+    }
+
+    /// Boot partitions of `size` bytes holding `a` and `b`, as on a phone
+    /// whose recovery lives in boot.
+    fn boots(a: &[u8], b: &[u8], size: usize) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        for (name, image) in [("boot_a", a), ("boot_b", b)] {
+            let mut bytes = image.to_vec();
+            bytes.resize(size, 0);
+            std::fs::write(dir.path().join(name), bytes).unwrap();
+        }
+        dir
+    }
+
+    #[test]
+    fn a_recovery_that_lives_in_boot_is_written_there() {
+        let (older, newer, stock) = (skyward_for("ishtar"), recovery(true), recovery(false));
+        let size = older.len().max(newer.len()) + 4096;
+        let dir = boots(&older, &stock, size);
+        assert_eq!(slots(dir.path(), Slot::B).unwrap(), [Slot::A, Slot::B], "the slot that starts next and the one holding Skyward");
+        write(dir.path(), &newer, &[Slot::A], &mut |_, _| ()).unwrap();
+        assert_eq!(&std::fs::read(dir.path().join("boot_a")).unwrap()[..newer.len()], &newer[..]);
+        assert_eq!(&std::fs::read(dir.path().join("boot_b")).unwrap()[..stock.len()], &stock[..], "the other slot left alone");
     }
 }

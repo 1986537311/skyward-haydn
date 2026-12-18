@@ -1,5 +1,7 @@
 use anyhow::{bail, Context, Result};
 use cpio::{NewcBuilder, NewcReader};
+use flate2::read::MultiGzDecoder;
+use flate2::write::GzEncoder;
 use std::ffi::{CString, OsStr};
 use std::fs;
 use std::io::{Cursor, Read, Write};
@@ -7,6 +9,28 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::Path;
 use std::process::{Command, Stdio};
+
+/// How a boot ramdisk is compressed: the LZ4 legacy framing Android has
+/// long packed with, which the kernel's initramfs unpacker reads, or gzip,
+/// which some stock images use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Compression {
+    Lz4,
+    Gzip,
+}
+
+impl Compression {
+    /// The compression `compressed` has, by its first bytes.
+    pub fn of(compressed: &[u8]) -> Result<Self> {
+        if compressed.starts_with(&[0x1f, 0x8b]) {
+            Ok(Compression::Gzip)
+        } else if compressed.starts_with(&0x184C_2102u32.to_le_bytes()) || compressed.starts_with(&[0x04, 0x22, 0x4d, 0x18]) {
+            Ok(Compression::Lz4)
+        } else {
+            bail!("a ramdisk packed in an unknown way, starting {:02x?}", &compressed[..compressed.len().min(4)])
+        }
+    }
+}
 
 /// One cpio entry with the metadata the kernel restores when it unpacks the
 /// archive into rootfs.
@@ -49,11 +73,14 @@ pub struct Ramdisk {
 }
 
 impl Ramdisk {
-    /// Unpack an LZ4 (legacy framing) compressed newc archive, as Android
-    /// boot images carry.
+    /// Unpack a compressed newc archive, as Android boot images carry one:
+    /// LZ4 in the legacy framing or gzip, to what each begins with.
     pub fn decode(compressed: &[u8]) -> Result<Self> {
         let mut cpio = Vec::new();
-        lz4_flex::frame::FrameDecoder::new(compressed).read_to_end(&mut cpio).context("lz4 decode")?;
+        match Compression::of(compressed)? {
+            Compression::Lz4 => lz4_flex::frame::FrameDecoder::new(compressed).read_to_end(&mut cpio).context("lz4 decode")?,
+            Compression::Gzip => MultiGzDecoder::new(compressed).read_to_end(&mut cpio).context("gzip decode")?,
+        };
         let mut entries = Vec::new();
         let mut rest = Cursor::new(cpio.as_slice());
         loop {
@@ -85,6 +112,20 @@ impl Ramdisk {
     /// unpacker reads no other LZ4 framing) at its highest compression.
     pub fn encode(&self) -> Result<Vec<u8>> {
         lz4_tool(&self.archive()?)
+    }
+
+    /// Pack as a newc archive compressed with `compression`, the one the
+    /// stock ramdisk this one is built on arrived in.
+    pub fn encode_as(&self, compression: Compression) -> Result<Vec<u8>> {
+        match compression {
+            Compression::Lz4 => self.encode(),
+            Compression::Gzip => {
+                let archive = self.archive()?;
+                let mut out = GzEncoder::new(Vec::new(), flate2::Compression::best());
+                out.write_all(&archive).context("compress the ramdisk with gzip")?;
+                out.finish().context("finish compressing the ramdisk with gzip")
+            }
+        }
     }
 
     /// Pack as a newc archive, uncompressed.
@@ -319,6 +360,17 @@ mod tests {
         assert_eq!((bin.mode, bin.data.as_slice()), (S_IFREG | 0o750, b"binary".as_slice()));
         assert_eq!(back.find("dev/console").unwrap().rdev, (5, 1));
         assert!(rd.add("system/bin/recovery", 0o644, Vec::new()).is_err());
+    }
+
+    #[test]
+    fn a_gzip_ramdisk_is_told_and_read_back() {
+        let mut rd = Ramdisk { entries: Vec::new() };
+        rd.add("system/bin/recovery", 0o750, b"binary".to_vec()).unwrap();
+        let packed = rd.encode_as(Compression::Gzip).unwrap();
+        assert_eq!(Compression::of(&packed).unwrap(), Compression::Gzip, "a gzip stream starts as gzip does");
+        let back = Ramdisk::decode(&packed).unwrap();
+        assert_eq!(back.find("system/bin/recovery").unwrap().data, b"binary");
+        assert!(Compression::of(b"not a ramdisk").is_err(), "what neither codec starts with is refused");
     }
 
     /// What the reference `lz4` tool unpacks `packed` to.

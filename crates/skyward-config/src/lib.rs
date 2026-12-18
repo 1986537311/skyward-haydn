@@ -92,16 +92,26 @@ pub struct DeviceConfig {
 }
 
 /// The stock build a recovery is made on: the phone maker's full update
-/// package of it, whose recovery partition the recovery is built on top
-/// of, and that partition as it should come out of the package.
+/// package of it, the partition in it the recovery is built on top of,
+/// and that partition as it should come out of the package.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Stock {
     /// The build's version, such as OS4.0.4.0.XPACNXM.
     pub version: String,
     /// Where the package is downloaded from, over HTTPS.
     pub package: String,
-    /// The recovery partition's SHA-256, in lowercase hex.
+    /// The partition's SHA-256, in lowercase hex.
     pub recovery: String,
+    /// The partition the recovery is made on, as the phone names it: the
+    /// recovery partition where the phone has one, and boot where its
+    /// recovery resources live in the boot image, as on phones with
+    /// Virtual A/B and no recovery partition.
+    #[serde(default = "default_recovery_partition")]
+    pub partition: String,
+}
+
+fn default_recovery_partition() -> String {
+    "recovery".into()
 }
 
 /// What brings the phone's WLAN up inside a recovery, which loads none of
@@ -109,6 +119,15 @@ pub struct Stock {
 /// wpa_supplicant, which joins networks.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Wlan {
+    /// Modules the platform driver needs before the WLAN driver can load,
+    /// which are in before the switches below are written.
+    #[serde(default)]
+    pub early_modules: Vec<String>,
+    /// Switches written once [`early_modules`](Self::early_modules) are in,
+    /// before the driver's own modules load: a platform driver starts the
+    /// chip from these, and the driver will not load until it has.
+    #[serde(default)]
+    pub early_writes: Vec<Write>,
     /// The driver's kernel modules; what they depend on loads first.
     pub modules: Vec<String>,
     /// What is written once they are in, each value to its file, such as
@@ -323,6 +342,10 @@ pub struct Display {
     /// sliding over another rounds its leading corners to it.
     #[serde(default)]
     pub corner_radius: u32,
+    /// The raw level of the backlight at the top of its slider, where the
+    /// panel's device tree gives no normal maximum of its own.
+    #[serde(default)]
+    pub backlight_max: Option<u32>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -533,6 +556,9 @@ impl DeviceConfig {
 
     pub fn parse(text: &str) -> Result<Self> {
         let cfg: DeviceConfig = toml::from_str(text).context("parse device config")?;
+        if let Some(max) = cfg.display.backlight_max {
+            ensure!(max > 0, "[display] backlight_max: 0 is not a backlight level");
+        }
         for log in &cfg.wipe.logs {
             let path = Path::new(log);
             let plain = path.components().all(|c| matches!(c, std::path::Component::RootDir | std::path::Component::Normal(_)));
@@ -620,6 +646,11 @@ impl DeviceConfig {
                 stock.recovery.len() == 64 && stock.recovery.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)),
                 "[stock] recovery: {} is not a SHA-256 in lowercase hex",
                 stock.recovery
+            );
+            ensure!(
+                !stock.partition.is_empty() && !stock.partition.contains('/') && !stock.partition.contains(char::is_whitespace),
+                "[stock] partition: {} is not a partition's name",
+                stock.partition
             );
         }
         if let Some(wlan) = &cfg.wlan {
@@ -876,6 +907,7 @@ mod tests {
             (include_str!("../../../devices/miro.toml"), "OS3.0.305.0.WOMCNXM"),
             (include_str!("../../../devices/annibale.toml"), "OS3.0.307.0.WPKCNXM"),
             (include_str!("../../../devices/warsaw.toml"), "OS3.0.309.0.WHPCNXM"),
+            (include_str!("../../../devices/haydn.toml"), "OS1.0.15.0.UKKCNXM"),
         ] {
             let stock = DeviceConfig::parse(text).unwrap().stock.expect("a stock build to build on");
             assert_eq!(stock.version, version);
@@ -895,6 +927,12 @@ mod tests {
         let other = ok.replace("version = \"OS1.0.1.0", "version = \"OS1.0.2.0");
         assert!(DeviceConfig::parse(&format!("{other}recovery = \"{hash}\"\n")).is_err(), "the package of another build");
         assert_eq!(DeviceConfig::parse("[device]\ncodename = \"x\"\n").unwrap().stock, None);
+        let with = |partition: &str| DeviceConfig::parse(&format!("{ok}recovery = \"{hash}\"\npartition = \"{partition}\"\n"));
+        assert_eq!(DeviceConfig::parse(&format!("{ok}recovery = \"{hash}\"\n")).unwrap().stock.unwrap().partition, "recovery", "the recovery partition unless named");
+        assert_eq!(with("boot").unwrap().stock.unwrap().partition, "boot", "a phone whose recovery lives in boot");
+        for bad in ["", "by-name/boot", "bo ot"] {
+            assert!(with(bad).is_err(), "{bad:?} is refused");
+        }
     }
 
     #[test]
@@ -936,6 +974,32 @@ mod tests {
         }
         assert_eq!(cfg.backup.efs, ["modemst1", "modemst2", "fsg", "fsc", "persist"]);
         assert!(cfg.backup.data_skipped.contains(&"vendor/tzstorage".to_string()));
+    }
+
+    #[test]
+    fn parses_haydn() {
+        let cfg = DeviceConfig::parse(include_str!("../../../devices/haydn.toml")).unwrap();
+        assert_eq!(cfg.device.codename, "haydn");
+        assert_eq!(cfg.device.model, "Redmi K40 Pro");
+        assert_eq!((cfg.display.width, cfg.display.height, cfg.display.density), (1080, 2400, 440));
+        assert_eq!(cfg.display.backlight_max, Some(2047), "the panel's normal maximum, its device tree giving none");
+        assert_eq!(cfg.modules.load, ["focaltech_touch", "xiaomi_touch"]);
+        assert!(cfg.partitions.mounted.is_empty(), "the recovery table does not mount persist");
+        let wlan = cfg.wlan.expect("the K40 Pro's WLAN is described");
+        assert_eq!(wlan.early_modules, ["cnss2"], "the platform driver is in before the firmware is said to be ready");
+        assert_eq!(wlan.modules, ["qca_cld3_wlan", "qca_cld3_qca6390"], "the WLAN driver loads once the chip is told to start");
+        assert_eq!(wlan.early_writes[0].path, "/sys/devices/platform/soc/b0000000.qcom,cnss-qca6490/fs_ready");
+        assert_eq!(wlan.writes[0], Write { path: "/dev/wlan".into(), value: "ON".into() });
+        assert_eq!(wlan.firmware[0].name, "wlan/qca_cld/wlan/WCNSS_qcom_cfg.ini");
+        assert_eq!(wlan.firmware[0].path, "/vendor/etc/wifi/wlan/WCNSS_qcom_cfg.ini");
+        assert_eq!(wlan.firmware[1].name, "wlan/qca_cld/wlan/wlan_mac.bin");
+        assert_eq!(wlan.firmware[1].partition.as_deref(), Some("persist"));
+        assert_eq!(wlan.firmware[1].path, "wlan_mac.bin");
+        assert_eq!(wlan.supplicant, "/vendor/bin/hw/wpa_supplicant");
+        assert_eq!(wlan.service, "android.hardware.wifi.supplicant.ISupplicant/default");
+        assert!(cfg.firmware.is_none(), "the stock recovery mounts the modem partition itself");
+        let stock = cfg.stock.expect("the stock build the recovery is made on");
+        assert_eq!(stock.partition, "boot", "haydn has no recovery partition: its recovery lives in boot");
     }
 
     #[test]

@@ -4,8 +4,38 @@
 use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
 
-/// Where the phone's own partitions keep the table.
-pub const FILES: [&str; 2] = ["/vendor/etc/fstab.qcom", "/odm/etc/fstab.qcom"];
+/// Where the phone's own partitions keep the table, by the suffix the
+/// bootloader names. Where it names one the phone does not have, the
+/// names Android used before it started naming one are tried in turn.
+const FSTAB_PREFIXES: [&str; 2] = ["/vendor/etc/fstab.", "/odm/etc/fstab."];
+const FSTAB_FALLBACKS: [&str; 2] = ["qcom", "default"];
+const FSTAB_SUFFIX: &str = "androidboot.fstab_suffix=";
+
+/// The table files the phone's own init reads: those with the suffix the
+/// bootloader names, else those with the first of [`FSTAB_FALLBACKS`]
+/// that the phone has.
+fn table_files() -> Vec<String> {
+    let known = std::fs::read_to_string("/proc/cmdline").unwrap_or_default();
+    let named = known
+        .split_whitespace()
+        .find_map(|word| word.strip_prefix(FSTAB_SUFFIX).filter(|suffix| !suffix.is_empty()));
+    let mut suffixes: Vec<&str> = Vec::new();
+    if let Some(suffix) = named {
+        suffixes.push(suffix);
+    }
+    for suffix in FSTAB_FALLBACKS {
+        if !suffixes.contains(&suffix) {
+            suffixes.push(suffix);
+        }
+    }
+    for suffix in suffixes {
+        let files: Vec<String> = FSTAB_PREFIXES.iter().map(|prefix| format!("{prefix}{suffix}")).collect();
+        if files.iter().any(|file| Path::new(file).is_file()) {
+            return files;
+        }
+    }
+    FSTAB_PREFIXES.iter().map(|prefix| format!("{prefix}qcom")).collect()
+}
 
 /// One filesystem the phone knows about.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,8 +84,8 @@ pub fn entries(text: &str) -> Vec<Entry> {
 /// Every entry of the phone's own table, read from wherever the table is.
 fn table() -> Result<Vec<Entry>> {
     let mut out = Vec::new();
-    for file in FILES {
-        let text = match std::fs::read_to_string(file) {
+    for file in table_files() {
+        let text = match std::fs::read_to_string(&file) {
             Ok(text) => text,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
             Err(e) => return Err(e).with_context(|| format!("read {file}")),

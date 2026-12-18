@@ -352,7 +352,8 @@ fn main() -> Result<()> {
         #[cfg(target_os = "android")]
         Cmd::Keymint { key, alias } => {
             let binder = skyward_binder::driver::Binder::open()?;
-            let service = skyward_crypto::keymint::KeyMint::open(&binder)?;
+            let hardware = skyward_binder::driver::Binder::hardware().ok();
+            let service = skyward_crypto::keymint::KeyMint::open(&binder, hardware.as_ref())?;
             let hw = service.hardware()?;
             println!("keymint {} version {} at security level {} by {}", hw.name, hw.version, hw.security_level, hw.author);
             if let Some(alias) = alias {
@@ -412,10 +413,11 @@ fn main() -> Result<()> {
         Cmd::Data { credential, close: false } => {
             use skyward_crypto::data;
             let binder = skyward_binder::driver::Binder::open()?;
+            let hardware = skyward_binder::driver::Binder::hardware().ok();
             // A partition the phone's table has encrypted in no way opens
             // with no key service.
             let service = match data::keyed()? {
-                true => Some(skyward_crypto::keymint::KeyMint::open(&binder)?),
+                true => Some(skyward_crypto::keymint::KeyMint::open(&binder, hardware.as_ref())?),
                 false => None,
             };
             let opening = data::open_without_credential(service.as_ref())?;
@@ -606,6 +608,9 @@ fn bring_up(cfg: &DeviceConfig, slot: skyward_vab::Slot, found: Result<keys::Fou
     // own is.
     let mut told = registering.clone();
     told.extend(described.into_iter().filter(|name| !registering.contains(name)));
+    if let Err(e) = secure::use_installed_libraries() {
+        skyward_sys::kmsg(&format!("installed libraries not mapped for the recovery's programs: {e:#}"))?;
+    }
     if !told.is_empty() {
         secure::publish_descriptions(&told)?;
         skyward_sys::kmsg(&format!("the service directory is told of {} of the phone's own services", told.len()))?;
@@ -882,6 +887,9 @@ fn recovery() -> Result<()> {
 /// reason goes to the kernel log instead.
 #[cfg(target_os = "android")]
 fn prepare(cfg: &DeviceConfig, slot: skyward_vab::Slot) -> Result<Vec<skyward_config::Service>> {
+    if let Err(e) = ensure_binderfs() {
+        skyward_sys::kmsg(&format!("binderfs not made: {e:#}"))?;
+    }
     match skyward_vab::mount_partitions(slot) {
         Ok(mounts) => {
             for d in &mounts.damaged {
@@ -905,6 +913,49 @@ fn prepare(cfg: &DeviceConfig, slot: skyward_vab::Slot) -> Result<Vec<skyward_co
             Ok(Vec::new())
         }
     }
+}
+
+/// The binder devices the service directory and the programs that register
+/// with it go through. A phone's own recovery init mounts binderfs; where
+/// that init leaves it out, as on the K40 Pro, it is mounted here as the
+/// stock factory reset init mounts it.
+#[cfg(target_os = "android")]
+fn ensure_binderfs() -> Result<()> {
+    if Path::new("/dev/binder").exists() {
+        return Ok(());
+    }
+    let dir = Path::new("/dev/binderfs");
+    std::fs::create_dir_all(dir).with_context(|| format!("make {}", dir.display()))?;
+    let c = |s: &str| std::ffi::CString::new(s).expect("a path holds no nul");
+    let mounted = unsafe {
+        libc::mount(
+            c("binder").as_ptr(),
+            c("/dev/binderfs").as_ptr(),
+            c("binder").as_ptr(),
+            0,
+            c("stats=global").as_ptr().cast(),
+        )
+    };
+    if mounted != 0 {
+        let e = std::io::Error::last_os_error();
+        if e.raw_os_error() != Some(libc::EBUSY) {
+            return Err(e).context("mount binderfs on /dev/binderfs");
+        }
+    }
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o755))
+        .with_context(|| format!("open {} to every user", dir.display()))?;
+    for name in ["binder", "hwbinder", "vndbinder"] {
+        let link = Path::new("/dev").join(name);
+        if !link.exists() {
+            std::os::unix::fs::symlink(dir.join(name), &link)
+                .with_context(|| format!("point {} at {}", link.display(), dir.join(name).display()))?;
+        }
+        std::fs::set_permissions(&link, std::fs::Permissions::from_mode(0o666))
+            .with_context(|| format!("open {} to every program", link.display()))?;
+    }
+    skyward_sys::kmsg("binderfs mounted as the phone's own factory reset init mounts it")?;
+    Ok(())
 }
 
 fn info(config: &str) -> Result<()> {

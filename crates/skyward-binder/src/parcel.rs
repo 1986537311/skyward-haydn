@@ -5,6 +5,10 @@ use anyhow::{bail, Context, Result};
 /// the recovery's own programs are built from is the recovery copy.
 const HEADER: i32 = i32::from_be_bytes(*b"RECO");
 
+/// The mark a program of the installed system writes, which the directory
+/// the installed system carries expects from its callers.
+const SYSTEM_HEADER: i32 = i32::from_be_bytes(*b"SYST");
+
 /// Strict mode gathers violations rather than acting on them; a caller with
 /// no policy of its own still sets that bit.
 const STRICT_MODE_PENALTY_GATHER: i32 = i32::MIN;
@@ -73,10 +77,20 @@ impl Parcel {
     /// A call to `interface`, opened with the header libbinder reads before
     /// it looks at anything the method itself takes.
     pub fn call(interface: &str) -> Parcel {
+        Parcel::with_header(interface, HEADER)
+    }
+
+    /// A call to a service of the installed system, whose libbinder writes
+    /// and expects the system's mark rather than the recovery's.
+    pub fn call_system(interface: &str) -> Parcel {
+        Parcel::with_header(interface, SYSTEM_HEADER)
+    }
+
+    fn with_header(interface: &str, header: i32) -> Parcel {
         let mut p = Parcel::default();
         p.i32(STRICT_MODE_PENALTY_GATHER);
         p.i32(UNSET_WORK_SOURCE);
-        p.i32(HEADER);
+        p.i32(header);
         p.string(interface);
         p
     }

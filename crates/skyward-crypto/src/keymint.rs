@@ -1,3 +1,4 @@
+use crate::keymaster::Keymaster;
 use crate::token::Token;
 use anyhow::{Context, Result};
 use skyward_binder::driver::{Binder, Handle};
@@ -120,19 +121,19 @@ pub struct Hardware {
     pub author: String,
 }
 
-/// The phone's key service, as this program talks to it.
-pub struct KeyMint<'a> {
+/// The phone's key service, reached the newer way over the service
+/// directory or the older way over the hardware driver.
+pub enum KeyMint<'a> {
+    Newer(Aidl<'a>),
+    Older(Keymaster<'a>),
+}
+
+/// The key service as the newer interface carries it.
+pub struct Aidl<'a> {
     device: Handle<'a>,
 }
 
-impl<'a> KeyMint<'a> {
-    /// Reach the running key service, or say that none is.
-    pub fn open(binder: &'a Binder) -> Result<KeyMint<'a>> {
-        let device = service::find(binder, SERVICE)?
-            .with_context(|| format!("{SERVICE} is not running; the phone's key service has to be started first"))?;
-        Ok(KeyMint { device })
-    }
-
+impl<'a> Aidl<'a> {
     pub fn hardware(&self) -> Result<Hardware> {
         let reply = self.device.transact(GET_HARDWARE_INFO, &Parcel::call(DEVICE)).context("ask the key service about itself")?;
         let mut read = reply.read();
@@ -335,5 +336,70 @@ impl<'a> KeyMint<'a> {
     pub fn usable(&self, key_blob: &[u8], app_id: &[u8]) -> Result<()> {
         let operation = self.begin(key_blob, app_id, &[0; NONCE_BYTES], None)?;
         self.abort(&operation)
+    }
+}
+
+impl<'a> KeyMint<'a> {
+    /// Reach the running key service. The newer kind is reached first
+    /// where a service directory carries it; a phone whose key service is
+    /// only of the older kind is reached over the hardware driver. The
+    /// hardware driver is only needed when the newer kind is not there.
+    pub fn open(binder: &'a Binder, hardware: Option<&'a Binder>) -> Result<KeyMint<'a>> {
+        let newer = match service::find(binder, SERVICE) {
+            Ok(Some(device)) => return Ok(KeyMint::Newer(Aidl { device })),
+            Ok(None) => None,
+            Err(e) => Some(e),
+        };
+        let Some(hardware) = hardware else {
+            return Err(match newer {
+                Some(e) => e.context(format!("{SERVICE} is not running and the hardware driver is not open")),
+                None => anyhow::anyhow!("{SERVICE} is not running; the phone's key service has to be started first"),
+            });
+        };
+        match Keymaster::open(hardware) {
+            Ok(older) => Ok(KeyMint::Older(older)),
+            Err(e) => Err(match newer {
+                Some(newer) => e.context(format!("the newer key service could not be reached either: {newer:#}")),
+                None => e,
+            }),
+        }
+    }
+
+    pub fn hardware(&self) -> Result<Hardware> {
+        match self {
+            KeyMint::Newer(service) => service.hardware(),
+            KeyMint::Older(service) => {
+                let hardware = service.hardware()?;
+                Ok(Hardware { version: hardware.version, security_level: hardware.security_level, name: hardware.name, author: hardware.author })
+            }
+        }
+    }
+
+    pub fn ephemeral_storage_key(&self, key: &[u8]) -> Result<Vec<u8>> {
+        match self {
+            KeyMint::Newer(service) => service.ephemeral_storage_key(key),
+            KeyMint::Older(service) => service.ephemeral_storage_key(key),
+        }
+    }
+
+    pub fn authorizations(&self, key_blob: &[u8], app_id: &[u8]) -> Result<Vec<(i32, i64)>> {
+        match self {
+            KeyMint::Newer(service) => service.authorizations(key_blob, app_id),
+            KeyMint::Older(service) => service.authorizations(key_blob, app_id),
+        }
+    }
+
+    pub fn gcm_decrypt(&self, key_blob: &[u8], app_id: &[u8], nonce: &[u8], body: &[u8], note: Option<&Token>) -> Result<Vec<u8>> {
+        match self {
+            KeyMint::Newer(service) => service.gcm_decrypt(key_blob, app_id, nonce, body, note),
+            KeyMint::Older(service) => service.gcm_decrypt(key_blob, app_id, nonce, body, note),
+        }
+    }
+
+    pub fn usable(&self, key_blob: &[u8], app_id: &[u8]) -> Result<()> {
+        match self {
+            KeyMint::Newer(service) => service.usable(key_blob, app_id),
+            KeyMint::Older(service) => service.usable(key_blob, app_id),
+        }
     }
 }

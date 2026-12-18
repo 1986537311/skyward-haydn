@@ -6,9 +6,39 @@ use crate::parcel::Parcel;
 #[cfg(target_os = "android")]
 use crate::status;
 use anyhow::{Context, Result};
+#[cfg(target_os = "android")]
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The directory every program registers with and looks things up in.
 const DIRECTORY: &str = "android.os.IServiceManager";
+
+/// Whether the directory is the installed system's own program, which
+/// writes the system's mark in its call headers, rather than the
+/// recovery's, which writes the recovery's mark.
+#[cfg(target_os = "android")]
+static SYSTEM_DIRECTORY: AtomicBool = AtomicBool::new(false);
+
+/// The directory reached is the installed system's own program. Its
+/// libbinder refuses calls marked as coming from the recovery, and the
+/// calls this program makes to it have to carry the system's mark.
+#[cfg(target_os = "android")]
+pub fn use_system_directory() {
+    SYSTEM_DIRECTORY.store(true, Ordering::Relaxed);
+}
+
+#[cfg(target_os = "android")]
+fn directory_call() -> Parcel {
+    if !SYSTEM_DIRECTORY.load(Ordering::Relaxed)
+        && !std::path::Path::new("/system/lib64/libbinder.so").exists()
+        && std::path::Path::new("/mnt/system/system/bin/servicemanager").is_file()
+    {
+        SYSTEM_DIRECTORY.store(true, Ordering::Relaxed);
+    }
+    match SYSTEM_DIRECTORY.load(Ordering::Relaxed) {
+        true => Parcel::call_system(DIRECTORY),
+        false => Parcel::call(DIRECTORY),
+    }
+}
 
 /// What the directory numbers the methods it is asked by here. It numbers
 /// its methods in the order its interface declares them, and Android 16
@@ -85,7 +115,7 @@ pub fn version(service: &crate::driver::Handle, interface: &str) -> Result<i32> 
 #[cfg(target_os = "android")]
 pub fn find<'a>(binder: &'a crate::driver::Binder, name: &str) -> Result<Option<crate::driver::Handle<'a>>> {
     let directory = binder.directory()?;
-    let mut call = Parcel::call(DIRECTORY);
+    let mut call = directory_call();
     call.string(name);
     let reply = directory.transact(methods()?.check_service, &call).with_context(|| format!("look up {name}"))?;
     let mut read = reply.read();
@@ -103,7 +133,7 @@ pub fn find<'a>(binder: &'a crate::driver::Binder, name: &str) -> Result<Option<
 #[cfg(target_os = "android")]
 pub fn add(binder: &crate::driver::Binder, name: &str, number: u64) -> Result<()> {
     let directory = binder.directory()?;
-    let mut call = Parcel::call(DIRECTORY);
+    let mut call = directory_call();
     call.string(name);
     call.object(number);
     call.bool(false);
@@ -117,7 +147,7 @@ pub fn add(binder: &crate::driver::Binder, name: &str, number: u64) -> Result<()
 #[cfg(target_os = "android")]
 pub fn names(binder: &crate::driver::Binder) -> Result<Vec<String>> {
     let directory = binder.directory()?;
-    let mut call = Parcel::call(DIRECTORY);
+    let mut call = directory_call();
     call.i32(DUMP_PRIORITY_ALL);
     let reply = directory.transact(methods()?.list_services, &call).context("list what has registered")?;
     let mut read = reply.read();
@@ -149,7 +179,7 @@ pub fn interface(service: &crate::driver::Handle) -> Result<String> {
 #[cfg(target_os = "android")]
 pub fn declared(binder: &crate::driver::Binder, name: &str) -> Result<bool> {
     let directory = binder.directory()?;
-    let mut call = Parcel::call(DIRECTORY);
+    let mut call = directory_call();
     call.string(name);
     let reply = directory.transact(methods()?.is_declared, &call).with_context(|| format!("ask whether {name} is described"))?;
     let mut read = reply.read();
@@ -173,3 +203,4 @@ mod tests {
         assert_eq!(methods_of(37), methods_of(36));
     }
 }
+

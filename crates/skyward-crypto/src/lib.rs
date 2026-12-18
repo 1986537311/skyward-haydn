@@ -13,6 +13,8 @@ pub mod weaver;
 #[cfg(target_os = "android")]
 pub mod data;
 #[cfg(target_os = "android")]
+pub mod keymaster;
+#[cfg(target_os = "android")]
 pub mod keymint;
 
 #[cfg(target_os = "android")]

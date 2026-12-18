@@ -10,9 +10,8 @@ use anyhow::{bail, ensure, Context, Result};
 use skyward_config::Service;
 use std::path::Path;
 
-/// The key service, and the packages whose services it serves besides: it
-/// is one program behind them all.
-const KEYS: &str = "android.hardware.security.keymint.IKeyMintDevice/default";
+/// The packages whose services the newer key service serves besides its
+/// own: it is one program behind them all.
 const KEY_PACKAGES: [&str; 3] = ["android.hardware.security.keymint", "android.hardware.security.secureclock", "android.hardware.security.sharedsecret"];
 
 /// The credential service and the boot control, each by its package and
@@ -179,14 +178,12 @@ pub fn steps(phone: &Phone) -> Result<Vec<Step>> {
         }
     }
 
-    ensure!(described(phone, Kind::Aidl, KEYS).is_some(), "the phone describes no {KEYS}");
-    let keys = behind(phone, "the key service", KEYS, |file| file.contains("keymint") && !file.contains("strongbox"))?;
-    let with_keys = |d: &Described| d.instance == INSTANCE && KEY_PACKAGES.contains(&d.package.as_str());
-    start(&mut out, started(phone, keys, Ready::Service(KEYS.into()), besides(phone, keys, KEYS, with_keys)));
-
     let (credentials, credentials_kind) = offered(phone, CREDENTIALS).context("the phone describes no credential service")?;
     let (boot, boot_kind) = offered(phone, BOOT).context("the phone describes no boot control")?;
-    if credentials_kind == Kind::Hidl || boot_kind == Kind::Hidl {
+    let (keys, keys_kind) = offered(phone, ("android.hardware.security.keymint", "IKeyMintDevice"))
+        .or_else(|| offered(phone, ("android.hardware.keymaster", "IKeymasterDevice")))
+        .context("the phone describes no key service")?;
+    if keys_kind == Kind::Hidl || credentials_kind == Kind::Hidl || boot_kind == Kind::Hidl {
         let directory = phone
             .programs
             .iter()
@@ -198,8 +195,20 @@ pub fn steps(phone: &Phone) -> Result<Vec<Step>> {
         Kind::Aidl => Ready::Service(name),
         Kind::Hidl => Ready::HardwareService(name),
     };
+    match keys_kind {
+        Kind::Aidl => {
+            let program = behind(phone, "the key service", &keys, |file| file.contains("keymint") && !file.contains("strongbox"))?;
+            let with_keys = |d: &Described| d.instance == INSTANCE && KEY_PACKAGES.contains(&d.package.as_str());
+            let registers = besides(phone, program, &keys, with_keys);
+            start(&mut out, started(phone, program, Ready::Service(keys), registers));
+        }
+        Kind::Hidl => {
+            let program = behind(phone, "the key service", &keys, |file| file.starts_with("android.hardware.keymaster@"))?;
+            start(&mut out, started(phone, program, Ready::HardwareService(keys), Vec::new()));
+        }
+    }
     let alone = |_: &Described| false;
-    let program = behind(phone, "the credential service", &credentials, |file| file.contains("gatekeeper"))?;
+    let program = behind(phone, "the credential service", &credentials, |file| file.contains("gatekeeper") && file != "gatekeeperd")?;
     let registers = besides(phone, program, &credentials, alone);
     start(&mut out, started(phone, program, ready(credentials, credentials_kind), registers));
 

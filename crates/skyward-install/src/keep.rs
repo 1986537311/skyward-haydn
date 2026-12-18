@@ -1,6 +1,6 @@
-//! Keeping this recovery in the recovery partitions an install writes
-//! over: this recovery as its partition holds it, what each slot's
-//! partition held before the install, and which slots get it back after.
+//! Keeping this recovery in the partition an install writes over: this
+//! recovery as its partition holds it, what each slot's partition held
+//! before the install, and which slots get it back after.
 
 use crate::image;
 use anyhow::{Context, Result};
@@ -11,18 +11,17 @@ use std::io::{Cursor, Read};
 use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
 
-const PARTITION: &str = "recovery";
-
-/// What a slot's recovery partition holds: a digest of all of it, and
-/// whether that is Skyward, any build of it.
+/// What a slot's recovery partition, or boot partition where the recovery
+/// lives in boot, holds: a digest of all of it, and whether that is
+/// Skyward, any build of it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Held {
     pub digest: [u8; 32],
     pub skyward: bool,
 }
 
-/// This recovery, held from the current slot's recovery partition before
-/// an install, and what each slot's partition held then, slot A first.
+/// This recovery, held from the current slot's partition before an
+/// install, and what each slot's partition held then, slot A first.
 pub struct Kept {
     dir: PathBuf,
     image: Vec<u8>,
@@ -31,13 +30,14 @@ pub struct Kept {
 }
 
 impl Kept {
-    /// Hold this recovery from the recovery partitions among the links in
-    /// `dir`, before an install; none when the partition of the `current`
-    /// slot does not hold Skyward, as when it was started without being
-    /// flashed.
+    /// Hold this recovery from the recovery partition among the links in
+    /// `dir`, or from boot where the recovery lives in boot, before an
+    /// install; none when the partition of the `current` slot does not hold
+    /// Skyward, as when it was started without being flashed.
     pub fn hold(dir: &Path, current: Slot) -> Result<Option<Kept>> {
-        let (a, image_a) = read(&image::device(dir, PARTITION, Slot::A))?;
-        let (b, image_b) = read(&image::device(dir, PARTITION, Slot::B))?;
+        let partition = image::recovery_partition(dir);
+        let (a, image_a) = read(&image::device(dir, partition, Slot::A))?;
+        let (b, image_b) = read(&image::device(dir, partition, Slot::B))?;
         let (held, image) = match current {
             Slot::A => (a, image_a),
             Slot::B => (b, image_b),
@@ -45,19 +45,21 @@ impl Kept {
         Ok(held.skyward.then(|| Kept { dir: dir.to_path_buf(), image, own: held.digest, before: [a, b] }))
     }
 
-    /// The slots whose recovery partition gets this recovery back, by what
-    /// the partitions hold once the install is done; `next` is the slot
-    /// that starts next.
+    /// The slots whose partition gets this recovery back, by what the
+    /// partitions hold once the install is done; `next` is the slot that
+    /// starts next.
     pub fn wanted(&self, next: Slot) -> Result<Vec<Slot>> {
-        let (a, _) = read(&image::device(&self.dir, PARTITION, Slot::A))?;
-        let (b, _) = read(&image::device(&self.dir, PARTITION, Slot::B))?;
+        let partition = image::recovery_partition(&self.dir);
+        let (a, _) = read(&image::device(&self.dir, partition, Slot::A))?;
+        let (b, _) = read(&image::device(&self.dir, partition, Slot::B))?;
         Ok(restore(self.before, [a, b], self.own, next))
     }
 
-    /// Write this recovery into the recovery partitions of `slots` and read
-    /// each back; `progress` hears the bytes so far, of all.
+    /// Write this recovery into the partition of `slots` that holds it and
+    /// read each back; `progress` hears the bytes so far, of all.
     pub fn write(&self, slots: &[Slot], progress: &mut dyn FnMut(u64, u64)) -> Result<()> {
-        let devices: Vec<PathBuf> = slots.iter().map(|&slot| image::device(&self.dir, PARTITION, slot)).collect();
+        let partition = image::recovery_partition(&self.dir);
+        let devices: Vec<PathBuf> = slots.iter().map(|&slot| image::device(&self.dir, partition, slot)).collect();
         // A recovery partition is marked read-only where the system is
         // written, as the phone's own recovery leaves it; the write this
         // recovery has of itself is the one that has it written at all.
@@ -87,11 +89,11 @@ fn read(path: &Path) -> Result<(Held, Vec<u8>)> {
     Ok((Held { digest: Sha256::digest(&bytes).into(), skyward }, bytes))
 }
 
-/// The slots whose recovery partition gets this recovery back once an
-/// install is done, by what each held `before` and `after` it, slot A
-/// first: the slot that starts next, `next`, unless it holds this build,
-/// whose digest is `own`; and any other the install wrote over with
-/// something that is not Skyward.
+/// The slots whose partition gets this recovery back once an install is
+/// done, by what each held `before` and `after` it, slot A first: the slot
+/// that starts next, `next`, unless it holds this build, whose digest is
+/// `own`; and any other the install wrote over with something that is not
+/// Skyward.
 pub fn restore(before: [Held; 2], after: [Held; 2], own: [u8; 32], next: Slot) -> Vec<Slot> {
     [Slot::A, Slot::B]
         .into_iter()
@@ -173,5 +175,36 @@ mod tests {
         let erased = partitions(&recovery(true), &[], 1 << 20);
         assert!(Kept::hold(erased.path(), Slot::B).unwrap().is_none(), "an erased partition");
         assert!(Kept::hold(erased.path(), Slot::A).unwrap().is_some());
+    }
+
+    /// Boot partitions of `size` bytes holding `a` and `b`, as on a phone
+    /// whose recovery lives in boot.
+    fn boots(a: &[u8], b: &[u8], size: usize) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        for (name, image) in [("boot_a", a), ("boot_b", b)] {
+            let mut bytes = image.to_vec();
+            bytes.resize(size, 0);
+            std::fs::write(dir.path().join(name), bytes).unwrap();
+        }
+        dir
+    }
+
+    #[test]
+    fn a_recovery_that_lives_in_boot_is_kept_in_boot() {
+        let (skyward, stock) = (recovery(true), recovery(false));
+        let size = skyward.len().max(stock.len()) + 4096;
+        let dir = boots(&skyward, &stock, size);
+        let kept = Kept::hold(dir.path(), Slot::A).unwrap().expect("slot A's boot holds Skyward");
+        assert!(kept.wanted(Slot::A).unwrap().is_empty(), "nothing written over");
+        // A package puts its own boot image in the slot that starts next.
+        let mut written = stock.clone();
+        written.resize(size, 0);
+        std::fs::write(dir.path().join("boot_b"), &written).unwrap();
+        assert_eq!(kept.wanted(Slot::B).unwrap(), [Slot::B], "the slot that starts next gets this build back");
+        kept.write(&[Slot::B], &mut |_, _| {}).unwrap();
+        let mut whole = skyward.clone();
+        whole.resize(size, 0);
+        assert_eq!(std::fs::read(dir.path().join("boot_b")).unwrap(), whole);
+        assert!(kept.wanted(Slot::B).unwrap().is_empty(), "it holds this build now");
     }
 }

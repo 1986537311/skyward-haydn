@@ -1,0 +1,133 @@
+[device]
+codename = "haydn"
+brand = "Xiaomi"
+model = "Redmi K40 Pro"
+ab = true
+soc = { hans = "高通骁龙™ 888 5G 移动平台", hant = "Snapdragon® 888 5G 行動平台", en = "Snapdragon® 888 5G Mobile Platform" }
+os_version_prop = "ro.mi.os.version.incremental"
+
+[display]
+# 6.67" AMOLED, 2400×1080.
+width = 1080
+height = 2400
+density = 440
+diagonal = 6.67
+# The panel's device tree carries no mi normal-maximum property; its
+# qcom,mdss-dsi-bl-max-level and the backlight's max_brightness are both 2047.
+backlight_max = 2047
+
+[modules]
+sources = ["vendor_boot", "vendor_dlkm", "vendor"]
+# The Focaltech touchscreen behind Xiaomi's touch layer. The first stage
+# loads msm_drm already and the vibration motor's driver is built into the
+# kernel; the touch driver and the layer's own processing are loaded for
+# the recovery from the vendor partition's flat module folder. The
+# 5.4-gki folder beside it holds modules built for another kernel, which
+# the stock init also tries and they are refused there.
+load = ["focaltech_touch", "xiaomi_touch"]
+
+# The phone's recovery table does not mount persist, so none is named here:
+# Skyward mounts it itself for the clock and the secure world's files, and
+# the stock init mounts the modem firmware for the drivers.
+
+# WLAN: Qualcomm's QCA6490 (WCN6851) on SM8350, driven over cnss2. The
+# stock init loads cnss2 at early-fs, tells it the firmware partition is
+# ready, and only then loads qca_cld3_wlan and qca_cld3_qca6390 at boot.
+# The icnss2/qca6750 path and its /sys/kernel/icnss switches are not this
+# chip's: this phone's device tree has no qcom,icnss node and icnss2 binds
+# to nothing. The firmware is in the modem partition, which the recovery
+# mounts itself.
+[wlan]
+early_modules = ["cnss2"]
+early_writes = [
+    { path = "/sys/devices/platform/soc/b0000000.qcom,cnss-qca6490/fs_ready", value = "1" },
+]
+modules = ["qca_cld3_wlan", "qca_cld3_qca6390"]
+writes = [
+    { path = "/dev/wlan", value = "ON" },
+]
+# The driver asks the firmware loader for its host configuration and MAC
+# under wlan/qca_cld/wlan/. The configuration is the vendor's "wlan"
+# variant, the one the qca6490 driver names; the MAC is the factory file
+# on persist. Without the MAC file the host driver has no address while
+# the recovery has no modem service to ask.
+firmware = [
+    { name = "wlan/qca_cld/wlan/WCNSS_qcom_cfg.ini", path = "/vendor/etc/wifi/wlan/WCNSS_qcom_cfg.ini" },
+    { name = "wlan/qca_cld/wlan/wlan_mac.bin", partition = "persist", path = "wlan_mac.bin" },
+]
+interface = "wlan0"
+supplicant = "/vendor/bin/hw/wpa_supplicant"
+libraries = ["/system/lib64", "/vendor/lib64"]
+service = "android.hardware.wifi.supplicant.ISupplicant/default"
+probe = "http://connect.rom.miui.com/generate_204"
+
+# The nodes Qualcomm's secure world is reached through. The stock recovery
+# gives them to the accounts its key service and the programs around it
+# run as; a recovery's own device rules leave them the kernel's.
+[[owners]]
+user = "system"
+group = "drmrpc"
+mode = 0o660
+paths = ["/dev/qseecom"]
+
+[[owners]]
+user = "system"
+group = "system"
+mode = 0o664
+paths = ["/dev/ion"]
+
+[[owners]]
+user = "system"
+group = "system"
+mode = 0o600
+paths = ["/dev/0:0:0:49476"]
+
+# The update server the stock updater of the Chinese system asks.
+[update]
+server = "https://update.miui.com/updates/miotaV3.php"
+
+# The stock build the recovery is made on. haydn has Virtual A/B and no
+# recovery partition: its recovery resources, the recovery program
+# included, are carried in the boot image, so the recovery is built on the
+# boot partition and flashed there. `recovery` is that partition's SHA-256.
+[stock]
+version = "OS1.0.15.0.UKKCNXM"
+package = "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/OS1.0.15.0.UKKCNXM/miui_HAYDN_OS1.0.15.0.UKKCNXM_4b3e599ff6_14.0.zip"
+recovery = "12039da95333f2186ed507e7f405b7be4d8f7336f5c61c05e11d3df7bb3eb7e1"
+partition = "boot"
+
+# qcom-hv-haptics. The motor's resonant frequency node and its strength
+# range were not checked on the phone; the values are the ones the draft
+# adaptation gave.
+[haptics]
+resonance = "/sys/class/qcom-haptics/lra_frequency_hz"
+strength = { lightest = 0.25, strongest = 0.75 }
+
+# The partitions a backup of the baseband and EFS takes, and what of the
+# data partition a backup leaves out because the secure world keeps it in
+# step with itself.
+[backup]
+efs = ["modemst1", "modemst2", "fsg", "fsc", "persist"]
+data_skipped = [
+    "vendor/tzstorage",
+    "vendor/qtee",
+    "vendor/mitee",
+    "vendor/goodix",
+    "vendor/fingerprint",
+    "vendor/fpdata",
+    "vendor/misc/mi_fp",
+]
+
+# Where the phone's own programs keep logs in the data partition.
+[wipe]
+logs = [
+    "/data/miuilog",
+    "/data/vendor/diag",
+    "/data/vendor/bsplog",
+    "/data/vendor/log",
+    "/data/vendor/ramdump",
+    "/data/vendor/ramdump_ssr",
+    "/data/vendor/ssrdump",
+    "/data/vendor/tombstones",
+    "/data/vendor/wlan_logs",
+]

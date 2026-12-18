@@ -444,12 +444,18 @@ mod sys {
     }
 
     /// Bring the recovery up in this program's place: Skyward's ramdisk,
-    /// from the recovery partition of the slot the phone started from,
-    /// unpacked over the one the kernel unpacked, as the kernel unpacks it
-    /// when the bootloader starts the recovery, and its own first program
-    /// started, once what the start set up is taken down.
+    /// from the recovery partition of the slot the phone started from, or
+    /// from boot where the recovery lives in boot, unpacked over the one
+    /// the kernel unpacked, as the kernel unpacks it when the bootloader
+    /// starts the recovery, and its own first program started, once what
+    /// the start set up is taken down.
     fn recovery() -> Result<!> {
-        let name = format!("recovery{}", skyward_block::slot_suffix()?.unwrap_or_default());
+        let suffix = skyward_block::slot_suffix()?.unwrap_or_default();
+        let name = ["recovery", "boot"]
+            .into_iter()
+            .map(|partition| format!("{partition}{suffix}"))
+            .find(|name| Path::new(BY_NAME).join(name).exists())
+            .context("no recovery or boot partition to bring the recovery up from")?;
         by_name(&name)?;
         let at = format!("{BY_NAME}/{name}");
         let image = BootImage::parse(&fs::read(&at).with_context(|| format!("read {at}"))?).with_context(|| format!("read the image in {at}"))?;

@@ -615,22 +615,22 @@ fn update_system<S>(ctx: &mut Context, mount: &Mount<S>, update: &Update) -> Res
 }
 
 /// This recovery, held before an install writes, when the screen asked to
-/// keep it in the recovery partitions; none when it was started without
-/// being flashed.
+/// keep it in the partition that holds it; none when it was started
+/// without being flashed.
 fn hold(ctx: &Context, current: Slot) -> Result<Option<Kept>> {
     if !ctx.options.keep {
         return Ok(None);
     }
     let kept = Kept::hold(Path::new(skyward_block::BY_NAME), current).context("hold this recovery from its partition")?;
     if kept.is_none() {
-        let _ = kmsg("install: the recovery partition does not hold Skyward, so there is none to keep");
+        let _ = kmsg("install: the partition that holds this recovery does not hold Skyward, so there is none to keep");
     }
     Ok(kept)
 }
 
-/// Write this recovery back into the recovery partitions the install wrote
-/// over and into that of `next`, the slot that starts next, telling the
-/// screen how far it is and then how it went.
+/// Write this recovery back into the partition the install wrote over and
+/// into that of `next`, the slot that starts next, telling the screen how
+/// far it is and then how it went.
 fn reflash(ctx: &Context, kept: &Kept, next: Result<Slot>) {
     let slots = match next.and_then(|next| kept.wanted(next)) {
         Ok(slots) if slots.is_empty() => return,
