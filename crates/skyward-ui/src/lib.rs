@@ -1,5 +1,6 @@
 pub mod app;
 mod applist;
+pub mod avatar;
 pub mod canvas;
 pub mod charge;
 pub mod color;

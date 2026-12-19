@@ -91,6 +91,18 @@ pub struct Canvas {
     span: u32,
 }
 
+impl std::fmt::Debug for Canvas {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Canvas").field("w", &self.w).field("h", &self.h).field("held", &(self.top, self.bottom, self.left, self.span)).finish()
+    }
+}
+
+impl PartialEq for Canvas {
+    fn eq(&self, other: &Self) -> bool {
+        self.w == other.w && self.h == other.h && self.data == other.data
+    }
+}
+
 /// How a layer covers a stretch of pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cover {
@@ -143,6 +155,17 @@ impl Canvas {
     /// A canvas every pixel of which is `color`.
     pub fn filled(w: u32, h: u32, color: Rgba) -> Self {
         Self::band(w, h, 0..h, 0..w, color)
+    }
+
+    /// A whole canvas holding `rgba`, `w` 脳 `h` straight-alpha pixels in
+    /// order of rows. Bytes past the picture are left out.
+    pub fn from_rgba(w: u32, h: u32, rgba: Vec<u8>) -> Self {
+        let mut c = Self::filled(w, h, Rgba { r: 0, g: 0, b: 0, a: 0 });
+        let n = (w * h * 4) as usize;
+        if rgba.len() >= n {
+            c.data[..n].copy_from_slice(&rgba[..n]);
+        }
+        c
     }
 
     /// A canvas `w` × `h` that holds only rows `rows` of it, and of those
@@ -281,6 +304,26 @@ impl Canvas {
     #[inline]
     fn at(&self, x: i32, y: i32) -> usize {
         (((y - self.top as i32) * self.span as i32 + x - self.left as i32) * 4) as usize
+    }
+
+    /// The canvas's width in pixels.
+    pub fn width(&self) -> u32 {
+        self.w
+    }
+    /// The canvas's height in pixels.
+    pub fn height(&self) -> u32 {
+        self.h
+    }
+
+    /// The straight-alpha pixel at (`x`, `y`), transparent black where the
+    /// canvas holds no such pixel.
+    pub fn pixel(&self, x: u32, y: u32) -> [u8; 4] {
+        let (x, y) = (x as i32, y as i32);
+        if x < self.left as i32 || x >= (self.left + self.span) as i32 || y < self.top as i32 || y >= self.bottom as i32 {
+            return [0, 0, 0, 0];
+        }
+        let i = self.at(x, y);
+        [self.data[i], self.data[i + 1], self.data[i + 2], self.data[i + 3]]
     }
 
     #[inline]
@@ -809,8 +852,58 @@ impl Canvas {
 
     /// A disc: each row's run inside it written straight, its edge pixel by
     /// pixel.
-    pub fn fill_circle(&mut self, cx: f32, cy: f32, r: f32, color: Rgba) {
-        let (x0, x1) = self.columns((cx - r - 1.0).floor() as i32, (cx + r + 1.0).ceil() as i32);
+    /// Blend `photo`, scaled to the square the disc of radius `r` centred
+    /// at (`cx`, `cy`) spans, into this canvas inside the disc; the pixels
+    /// outside the disc are left as they are, so a tile behind shows
+    /// around the picture.
+    pub fn blend_in_circle(&mut self, photo: &Canvas, cx: f32, cy: f32, r: f32) {
+        if photo.w == 0 || photo.h == 0 || r <= 0.0 {
+            return;
+        }
+        let (x0, x1) = ((cx - r).floor() as i32, (cx + r).ceil() as i32);
+        let (y0, y1) = ((cy - r).floor() as i32, (cy + r).ceil() as i32);
+        let (sw, sh) = (photo.w as f32, photo.h as f32);
+        let sample = |px: u32, py: u32| -> [u8; 4] {
+            let i = ((py * photo.w + px) * 4) as usize;
+            [photo.data[i], photo.data[i + 1], photo.data[i + 2], photo.data[i + 3]]
+        };
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
+                let (dx, dy) = (fx - cx, fy - cy);
+                let dist = (dx * dx + dy * dy).sqrt();
+                if dist > r {
+                    continue;
+                }
+                // The edge pixel falls off over its last half pixel.
+                let cover = (r - dist + 0.5).clamp(0.0, 1.0);
+                // The photo's own square, stretched over the disc's square.
+                let sx = ((dx + r) / (2.0 * r) * sw - 0.5).clamp(0.0, sw - 1.0);
+                let sy = ((dy + r) / (2.0 * r) * sh - 0.5).clamp(0.0, sh - 1.0);
+                let (px0, py0) = (sx.floor() as u32, sy.floor() as u32);
+                let (px1, py1) = ((px0 + 1).min(photo.w - 1), (py0 + 1).min(photo.h - 1));
+                let (wx, wy) = (sx - px0 as f32, sy - py0 as f32);
+                let a = sample(px0, py0);
+                let b = sample(px1, py0);
+                let c = sample(px0, py1);
+                let d = sample(px1, py1);
+                let mut ink = [0u8; 4];
+                for k in 0..4 {
+                    let top = a[k] as f32 * (1.0 - wx) + b[k] as f32 * wx;
+                    let bottom = c[k] as f32 * (1.0 - wx) + d[k] as f32 * wx;
+                    ink[k] = (top * (1.0 - wy) + bottom * wy).round() as u8;
+                }
+                let over_ink = Rgba { r: ink[0], g: ink[1], b: ink[2], a: (ink[3] as f32 * cover).round() as u8 };
+                if let Some(dst) = self.px(x, y) {
+                    let under = Rgba { r: dst[0], g: dst[1], b: dst[2], a: dst[3] };
+                    let blended = crate::color::over(over_ink, under);
+                    dst.copy_from_slice(&[blended.r, blended.g, blended.b, blended.a]);
+                }
+            }
+        }
+    }
+
+    pub fn fill_circle(&mut self, cx: f32, cy: f32, r: f32, color: Rgba) {        let (x0, x1) = self.columns((cx - r - 1.0).floor() as i32, (cx + r + 1.0).ceil() as i32);
         let (y0, y1) = self.rows((cy - r - 1.0).floor() as i32, (cy + r + 1.0).ceil() as i32);
         if x0 >= x1 {
             return;

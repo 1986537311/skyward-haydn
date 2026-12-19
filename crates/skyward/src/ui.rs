@@ -1052,6 +1052,28 @@ fn log_mounted(mounted: &Opened) -> Result<()> {
     skyward_sys::kmsg(&format!("{} holds {} at {}", mounted.mapped.display(), mounted.filesystem, skyward_crypto::data::MOUNT))
 }
 
+/// The owner's avatar: the picture the installed system keeps of its
+/// user, held under user 0's photo, or in the Xiaomi account app's own
+/// files where the system's is not there. A picture larger than the pages
+/// take is left.
+fn owner_avatar() -> Option<Vec<u8>> {
+    const CAP: usize = 512 * 1024;
+    let read = |path: &Path| -> Option<Vec<u8>> {
+        let bytes = fs::read(path).ok()?;
+        (bytes.len() <= CAP).then_some(bytes)
+    };
+    if let Some(bytes) = read(Path::new("/data/system/users/0/photo.png")) {
+        return Some(bytes);
+    }
+    let files = Path::new("/data/data/com.xiaomi.account/files");
+    fs::read_dir(files)
+        .ok()?
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.file_name().to_string_lossy().contains("xiaomi_user_avatar"))
+        .map(|entry| entry.path())
+        .find_map(|path| read(&path))
+}
+
 /// Show what the data partition still keeps closed: the first user whose
 /// own files wait on a screen lock they set themselves, with the control
 /// that lock is answered with, or nothing. Users whose credential the phone
@@ -1076,6 +1098,11 @@ fn show_closed(app: &mut App, closed: &[Closed], now: u64) -> Result<()> {
         (c.user, keys)
     });
     app.data_waiting(waiting);
+    // With every file open the device card can show the owner's avatar:
+    // the picture the installed system keeps of its user.
+    if waiting.is_none() {
+        app.set_avatar_bytes(owner_avatar());
+    }
     if let Some((user, _)) = waiting
         && let Some(left) = decrypt::held_off(user)?
     {

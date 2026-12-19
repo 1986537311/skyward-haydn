@@ -1,5 +1,6 @@
 //! What the pages show and the user changes, all in one place.
 
+use crate::canvas::Canvas;
 use super::*;
 
 /// Something the recovery started without, as it could not be opened or
@@ -50,6 +51,9 @@ pub struct State {
     /// How strongly the motor taps, from 0 at the slider's left end to 1
     /// at its right.
     pub vibration: f32,
+    /// The owner's avatar, the picture the phone keeps of its user, shown
+    /// in the device card's tile once the data partition has opened.
+    pub avatar: Option<Canvas>,
     /// A computer connected over USB is offered internal storage.
     pub file_transfer: bool,
     /// A computer connected over USB gets a root shell over adb.
@@ -323,6 +327,7 @@ impl Default for State {
             now: 0,
             vibrate: true,
             vibration: SLIDER_START,
+            avatar: None,
             file_transfer: true,
             adb: true,
             reboot: 0,

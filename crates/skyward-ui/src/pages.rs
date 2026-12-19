@@ -306,7 +306,7 @@ pub fn home_with_active(cx: &Ctx, active: Option<Screen>) -> Frame {
     } else {
         opens.iter().position(|open| active.is_some_and(|a| *open == Some(Action::Open(a)))).map(|k| k + 1)
     };
-    let card = widgets::device_card_active(&mut c, &card, f, y, &i.model, &sub, &rows, card_active);
+    let card = widgets::device_card_active(&mut c, &card, f, y, &i.model, &sub, &rows, card_active, cx.state.avatar.as_ref());
     out.push(Hit { rect: card.rows[0], action: Action::Open(Screen::About) });
     out.extend(card.rows[1..].iter().zip(&opens).filter_map(|(&rect, open)| open.map(|action| Hit { rect, action })));
     y = card.bottom + t.m.card_gap;

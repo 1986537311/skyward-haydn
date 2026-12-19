@@ -2016,6 +2016,15 @@ impl App {
         Settings::of(&self.state)
     }
 
+    /// The owner's avatar: the picture the phone keeps of its user, as its
+    /// bytes of a PNG, taken once the data partition has opened. Bytes
+    /// that hold no such picture leave the tile as it is.
+    pub fn set_avatar_bytes(&mut self, bytes: Option<Vec<u8>>) {
+        let avatar = bytes.as_deref().and_then(crate::avatar::decode);
+        self.state.avatar = avatar;
+        self.refresh();
+    }
+
     /// Take the settings `kept` from the starts before, and speak the
     /// language chosen then, or else the one the system `named`, or else
     /// the one the pages last spoke.
