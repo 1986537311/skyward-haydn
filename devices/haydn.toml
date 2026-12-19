@@ -17,7 +17,10 @@ diagonal = 6.67
 backlight_max = 2047
 
 [modules]
-sources = ["vendor_boot", "vendor_dlkm", "vendor"]
+# The recovery's own folder first: the touch driver it ships is patched to
+# skip the firmware upgrade the stock one repeats every start, and the
+# first stage's own insmods find it already loaded.
+sources = ["skyward", "vendor_boot", "vendor_dlkm", "vendor"]
 # The Focaltech touchscreen behind Xiaomi's touch layer. The first stage
 # loads msm_drm already and the vibration motor's driver is built into the
 # kernel; the touch driver and the layer's own processing are loaded for

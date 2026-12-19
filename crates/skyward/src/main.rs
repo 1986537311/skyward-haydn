@@ -1039,6 +1039,15 @@ fn prepare(cfg: &DeviceConfig, slot: skyward_vab::Slot) -> Result<Vec<skyward_co
             for m in &mounts.partitions {
                 skyward_sys::kmsg(&format!("mounted {} on {} ({})", m.partition, m.mount_point.display(), m.filesystem))?;
             }
+            // The touch and display drivers load before anything the
+            // partitions describe runs: the maker's own early script
+            // insmods the stock touch driver, whose firmware upgrade then
+            // keeps the panel from answering for its first seconds. The
+            // recovery's own driver, loaded first, takes the panel before
+            // that script gets to it.
+            for path in load_modules(cfg, &cfg.modules.load)? {
+                skyward_sys::kmsg(&format!("loaded {}", path.display()))?;
+            }
             let found = secure::libraries().and_then(|libraries| keys::found(slot, libraries.as_deref()));
             let steps = found.as_ref().ok().and_then(|found| found.steps.as_deref().ok());
             let programs = steps.map(keys::programs).unwrap_or_default();

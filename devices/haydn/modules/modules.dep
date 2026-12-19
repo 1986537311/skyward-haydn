@@ -1,0 +1,1 @@
+focaltech_touch.ko: msm_drm.ko xiaomi_touch.ko

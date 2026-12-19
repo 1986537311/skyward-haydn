@@ -16,6 +16,9 @@ pub fn source_dir(source: &str) -> Result<PathBuf> {
         "vendor_dlkm" => &["/vendor_dlkm/lib/modules"],
         "vendor" => &["/vendor/lib/modules"],
         "system_dlkm" => &["/system_dlkm/flatten/lib/modules", "/system_dlkm/lib/modules"],
+        // The recovery's own folder, which holds modules Skyward ships in
+        // place of the ones its partitions keep.
+        "skyward" => &["/skyward/modules"],
         _ => bail!("unknown module source {source:?}"),
     };
     Ok(candidates.iter().map(PathBuf::from).find(|p| p.is_dir()).unwrap_or_else(|| PathBuf::from(candidates[0])))

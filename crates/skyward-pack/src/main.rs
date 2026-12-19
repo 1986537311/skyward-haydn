@@ -69,6 +69,10 @@ enum Cmd {
         /// The monospaced typeface's licence, which goes with it.
         #[arg(long)]
         mono_license: PathBuf,
+        /// A folder of files that go into the ramdisk at /skyward/modules,
+        /// shipped in place of the modules the phone's partitions keep.
+        #[arg(long)]
+        modules: Option<PathBuf>,
         #[arg(long)]
         out: PathBuf,
     },
@@ -127,7 +131,7 @@ fn main() -> Result<()> {
             img.kernel = BootImage::read(&kernel)?.kernel;
             write(&out, &img, &img.to_bytes()?)
         }
-        Cmd::Recovery { stock, binary, system_init, config, font, mono, mono_license, out } => {
+        Cmd::Recovery { stock, binary, system_init, config, font, mono, mono_license, modules, out } => {
             let size = partition_size(&stock)?;
             let device = skyward_config::DeviceConfig::load(&config)?;
             let partition = device.stock.as_ref().map_or("recovery", |s| s.partition.as_str()).to_string();
@@ -162,6 +166,14 @@ fn main() -> Result<()> {
             }
             rd.add(paths::SYSTEM_INIT, 0o755, read(&system_init)?)?;
             rd.add(paths::CONFIG, 0o644, read(&config)?)?;
+            if let Some(modules) = modules {
+                for entry in std::fs::read_dir(&modules).with_context(|| format!("read {}", modules.display()))? {
+                    let entry = entry.with_context(|| format!("read {}", modules.display()))?;
+                    let name = entry.file_name().to_string_lossy().into_owned();
+                    let at = format!("/skyward/modules/{name}");
+                    rd.add(&at, 0o644, std::fs::read(entry.path()).with_context(|| format!("read {}", entry.path().display()))?)?;
+                }
+            }
             rd.add(paths::FONT, 0o644, read(&font)?)?;
             rd.add(paths::MONO, 0o644, read(&mono)?)?;
             rd.add(paths::MONO_LICENSE, 0o644, read(&mono_license)?)?;
