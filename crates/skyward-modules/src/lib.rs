@@ -133,6 +133,12 @@ impl ModuleGraph {
 }
 
 fn find_file(dir: &Path, name: &str) -> Option<PathBuf> {
+    // The flat copy first: the phone's own folder keeps its modules beside
+    // kernel-specific folders whose copies carry another version's magic.
+    let direct = dir.join(name);
+    if direct.is_file() {
+        return Some(direct);
+    }
     let rd = fs::read_dir(dir).ok()?;
     for e in rd.flatten() {
         let p = e.path();
@@ -193,6 +199,16 @@ mod tests {
     #[test]
     fn strips_paths_to_basenames() {
         assert_eq!(basename("kernel/drivers/foo/bar.ko"), "bar.ko");
+    }
+
+    #[test]
+    fn prefers_the_flat_copy_over_nested_ones() {
+        let dir = std::env::temp_dir().join(format!("skyward-find-file-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("5.4-gki")).unwrap();
+        std::fs::write(dir.join("5.4-gki/foo.ko"), b"nested").unwrap();
+        std::fs::write(dir.join("foo.ko"), b"flat").unwrap();
+        assert_eq!(find_file(&dir, "foo.ko"), Some(dir.join("foo.ko")));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
 
