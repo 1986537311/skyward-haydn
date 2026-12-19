@@ -26,6 +26,12 @@ sources = ["vendor_boot", "vendor_dlkm", "vendor"]
 # the stock init also tries and they are refused there.
 load = ["focaltech_touch", "xiaomi_touch"]
 
+[touch]
+# The Focaltech controller puts itself to sleep a moment after the last
+# finger lifts; the first touch after that only wakes it and is eaten, so
+# the unlock page seems to stall. Kept awake, the first tap lands at once.
+writes = [{ path = "/sys/class/input/event3/device/power/control", value = "on" }]
+
 # The phone's recovery table does not mount persist, so none is named here:
 # Skyward mounts it itself for the clock and the secure world's files, and
 # the stock init mounts the modem firmware for the drivers.
