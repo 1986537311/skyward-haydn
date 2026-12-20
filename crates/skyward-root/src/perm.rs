@@ -16,6 +16,9 @@ use std::path::Path;
 pub const SYSTEM: &str = "u:object_r:system_file:s0";
 /// The label of what a module mounts over vendor.
 pub const VENDOR: &str = "u:object_r:vendor_file:s0";
+/// The label of `/data/adb` itself, which the root solutions' daemons read:
+/// the flags beside a module carry it, so the daemon can read them.
+pub const ADB: &str = "u:object_r:adb_data_file:s0";
 
 const LABEL: &[u8] = b"security.selinux\0";
 

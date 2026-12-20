@@ -83,9 +83,13 @@ fn dir_of(adb: &Path, id: &str) -> Result<PathBuf> {
 
 fn touch(path: &Path) -> Result<()> {
     File::create(path).with_context(|| format!("write {}", path.display()))?;
-    // The solutions read the flag beside the module's files, so it carries
-    // the label they carry, not whatever the recovery's own domain leaves.
-    crate::perm::set_label(path, crate::perm::SYSTEM)
+    // The solutions read the flag beside the module's files: it carries the
+    // label of `/data/adb`, which their daemons read, not the module's own
+    // system label, and never the recovery's own domain's. Where the kernel
+    // will not take the label, the flag still stands, and the daemon reads
+    // it as root.
+    let _ = crate::perm::set_label(path, crate::perm::ADB);
+    Ok(())
 }
 
 /// Whether `id` names a module the store holds, as an install of one has to
