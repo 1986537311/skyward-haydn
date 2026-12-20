@@ -21,7 +21,7 @@ use crate::theme::Theme;
 use crate::icons::{self, Icon};
 use crate::widgets::{self, Caption, Detail, DockButton, Fact, Outline, Row, Spec, SystemCard, SystemMark, Tone, Trail};
 use skyward_info::{DeviceInfo, VERSION};
-use skyward_install::{Outcome, Place as FlashPlace, Reflash, Refusal, Stage};
+use skyward_install::{MagiskBranch, Outcome, Place as FlashPlace, Reflash, Refusal, Stage};
 use skyward_net::download::Progress;
 use skyward_net::saved::Saved;
 use skyward_net::supplicant::Security;
@@ -1009,6 +1009,19 @@ pub fn install(cx: &Ctx) -> Frame {
         out.extend(hits(&options.rows, &[Action::Toggle(Switch::KeepRecovery)]));
         y = widgets::footnote(&mut c, t, f, options.bottom, l.pick(texts::install::FLASH_SKYWARD_AGAIN_NOTE));
     }
+    // A system install or flashable zip that writes over boot gets the
+    // chosen root framework patched back in, when this is on.
+    let row = Row::new(l.pick(texts::install::PATCH_MAGISK)).trail(Trail::Switch(cx.state.patch_magisk));
+    let options = widgets::list(&mut c, t, f, y + t.m.card_gap, &[row]);
+    out.extend(hits(&options.rows, &[Action::Toggle(Switch::PatchMagisk)]));
+    let mut y = widgets::footnote(&mut c, t, f, options.bottom, l.pick(texts::install::PATCH_MAGISK_NOTE));
+    if cx.state.patch_magisk {
+        let rows: Vec<Row> = MagiskBranch::ALL.iter().map(|branch| Row::new(branch.name()).trail(Trail::Check(*branch == cx.state.magisk_branch))).collect();
+        let actions: Vec<Action> = MagiskBranch::ALL.iter().map(|branch| Action::MagiskBranch(*branch)).collect();
+        let branches = widgets::list(&mut c, t, f, y + t.m.card_gap, &rows);
+        out.extend(hits(&branches.rows, &actions));
+        y = branches.bottom;
+    }
     // A package that names another phone is refused, unless this is turned
     // on: the row says what that risks, and is tinted while it stands.
     let mut row = Row::new(l.pick(texts::install::SKIP_DEVICE_CHECK))
@@ -1083,6 +1096,8 @@ fn update_stage(l: Lang, stage: Option<&Stage>) -> (String, Option<f32>) {
         }
         Some(Stage::Finishing) => (l.pick(texts::installing::UPDATE_FINISHING).into(), None),
         Some(Stage::Reflashing { done, total }) => (l.pick(texts::installing::REFLASHING).into(), Some(*done as f32 / *total as f32)),
+        Some(Stage::Magisk { .. }) => (l.pick(texts::installing::PATCHING_MAGISK).into(), None),
+        Some(Stage::MagiskFailed(_)) => (l.pick(texts::installing::PATCHING_MAGISK_FAILED).into(), None),
         Some(
             Stage::Resizing | Stage::Flashing { .. } | Stage::Script { .. } | Stage::Signature { .. } | Stage::Allocating { .. } | Stage::Root { .. } | Stage::Storing,
         )

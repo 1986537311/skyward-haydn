@@ -1247,11 +1247,17 @@ fn detach(services: Vec<Service>) -> Detach {
 
 /// What an install does besides installing, as the install page's switches
 /// are set: puts Skyward back into the recovery partitions it writes over,
-/// on a phone that has them, checks a zip's signature before its install
-/// script runs, and checks that a package is for this phone, by the names
-/// it answers to, unless that check was turned off.
+/// on a phone that has them, patches a root framework back into the boot
+/// partition, checks a zip's signature before its install script runs, and
+/// checks that a package is for this phone, by the names it answers to,
+/// unless that check was turned off.
 fn install_options(app: &App, names: &[String]) -> Options {
-    Options { keep: app.state.keep_recovery && app.state.recovery_partitions, signed: app.state.check_signature, phone: phone_check(app, names) }
+    Options {
+        keep: app.state.keep_recovery && app.state.recovery_partitions,
+        signed: app.state.check_signature,
+        phone: phone_check(app, names),
+        magisk: app.state.patch_magisk.then_some(app.state.magisk_branch),
+    }
 }
 
 /// What a package that says which phones it is for is checked against, as

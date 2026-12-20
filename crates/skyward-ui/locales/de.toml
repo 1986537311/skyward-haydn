@@ -772,6 +772,10 @@ flash_skyward_again = "Skyward erneut flashen"
 flash_skyward_again_note = "Wenn aktiviert, kommt Skyward zurück in die recovery-Partitionen, die ein Systemupdate oder ein flashbares Zip überschreibt."
 skip_device_check = "Geräteprüfung überspringen"
 skip_device_check_note = "Wenn eingeschaltet, wird ein Paket installiert, ohne zu prüfen, ob es für dieses Gerät bestimmt ist; ein Paket für ein anderes Gerät kann dieses unbrauchbar machen."
+patch_magisk = "Patch the root framework after flashing"
+patch_magisk_note = "When on, a system install or flashable zip that writes over boot gets the chosen root framework patched back in."
+magisk_branch = "Root framework"
+
 
 [install.title]
 from_computer = "Vom Computer installieren"
@@ -800,6 +804,9 @@ system_writing = "Schritt 2 von 3: System wird geschrieben {p} %"
 system_verifying = "Schritt 2 von 3: System wird geprüft {p} %"
 system_storing = "Schritt 3 von 3: Boot-Images werden aufbewahrt"
 reflashing = "Skyward wird erneut geflasht"
+patching_magisk = "Patching the root framework back into boot"
+patching_magisk_failed = "The root framework could not be patched back"
+
 getting_ready = "Wird vorbereitet"
 running_script = "Installationsskript wird ausgeführt"
 reflashed_one = "Skyward ist zurück in der recovery-Partition von Slot {slot}."

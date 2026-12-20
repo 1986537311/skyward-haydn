@@ -766,6 +766,10 @@ flash_skyward_again = "Skyward を再フラッシュ"
 flash_skyward_again_note = "オンにすると、システムアップデートやフラッシュ用 zip で上書きされた recovery パーティションに、Skyward をもう一度フラッシュします。"
 skip_device_check = "機種チェックを省略"
 skip_device_check_note = "オンにすると、パッケージがこの機種用かどうかを確かめずにインストールします。別の機種用のパッケージを書き込むと、起動できなくなることがあります。"
+patch_magisk = "Patch the root framework after flashing"
+patch_magisk_note = "When on, a system install or flashable zip that writes over boot gets the chosen root framework patched back in."
+magisk_branch = "Root framework"
+
 
 [install.title]
 from_computer = "パソコンからインストール"
@@ -794,6 +798,9 @@ system_writing = "ステップ 2/3：システムを書き込み中 {p}%"
 system_verifying = "ステップ 2/3：システムを検証中 {p}%"
 system_storing = "ステップ 3/3：ブートイメージを保存中"
 reflashing = "Skyward を再フラッシュ中"
+patching_magisk = "Patching the root framework back into boot"
+patching_magisk_failed = "The root framework could not be patched back"
+
 getting_ready = "準備中"
 running_script = "インストールスクリプトを実行中"
 reflashed_one = "Skyward をスロット {slot} の recovery パーティションに再フラッシュしました。"

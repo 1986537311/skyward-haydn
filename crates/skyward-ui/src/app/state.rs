@@ -105,6 +105,12 @@ pub struct State {
     /// Skyward goes back into the recovery partitions an install writes
     /// over.
     pub keep_recovery: bool,
+    /// After an install writes a system over the boot partition, the chosen
+    /// root framework is patched back into it.
+    pub patch_magisk: bool,
+    /// Which root framework an install patches back into the boot
+    /// partition, when [`State::patch_magisk`] is on.
+    pub magisk_branch: MagiskBranch,
     /// How Skyward went back into the recovery partitions the install
     /// wrote over, where it did.
     pub reflash: Option<Reflash>,
@@ -351,6 +357,8 @@ impl Default for State {
             skip_device_check: false,
             recovery_partitions: false,
             keep_recovery: true,
+            patch_magisk: false,
+            magisk_branch: MagiskBranch::Magisk,
             reflash: None,
             mounts: Ok(Vec::new()),
             mount_failure: None,

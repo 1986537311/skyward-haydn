@@ -766,6 +766,10 @@ flash_skyward_again = "Flash ulang Skyward"
 flash_skyward_again_note = "Jika aktif, Skyward di-flash kembali ke partisi recovery yang ditimpa oleh update sistem atau zip flashable."
 skip_device_check = "Lewati pemeriksaan model"
 skip_device_check_note = "Saat aktif, paket dipasang tanpa memeriksa apakah untuk ponsel ini; paket untuk ponsel lain dapat membuat ponsel ini tidak bisa menyala."
+patch_magisk = "Patch the root framework after flashing"
+patch_magisk_note = "When on, a system install or flashable zip that writes over boot gets the chosen root framework patched back in."
+magisk_branch = "Root framework"
+
 
 [install.title]
 from_computer = "Instal dari komputer"
@@ -794,6 +798,9 @@ system_writing = "Langkah 2 dari 3: menulis sistem {p}%"
 system_verifying = "Langkah 2 dari 3: memverifikasi sistem {p}%"
 system_storing = "Langkah 3 dari 3: menyimpan image boot-nya"
 reflashing = "Mem-flash ulang Skyward"
+patching_magisk = "Patching the root framework back into boot"
+patching_magisk_failed = "The root framework could not be patched back"
+
 getting_ready = "Menyiapkan"
 running_script = "Menjalankan skrip instalasi"
 reflashed_one = "Skyward di-flash kembali ke partisi recovery slot {slot}."

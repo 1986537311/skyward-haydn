@@ -784,6 +784,10 @@ flash_skyward_again = "Flashuj Skyward ponownie"
 flash_skyward_again_note = "Gdy włączone, Skyward wraca na partycje recovery nadpisane przez aktualizację systemu lub flashowalny zip."
 skip_device_check = "Pomiń sprawdzanie modelu"
 skip_device_check_note = "Po włączeniu pakiet jest instalowany bez sprawdzenia, czy jest przeznaczony dla tego telefonu; pakiet dla innego telefonu może uniemożliwić jego uruchomienie."
+patch_magisk = "Patch the root framework after flashing"
+patch_magisk_note = "When on, a system install or flashable zip that writes over boot gets the chosen root framework patched back in."
+magisk_branch = "Root framework"
+
 
 [install.title]
 from_computer = "Instalacja z komputera"
@@ -812,6 +816,9 @@ system_writing = "Krok 2 z 3: zapisywanie systemu {p}%"
 system_verifying = "Krok 2 z 3: weryfikowanie systemu {p}%"
 system_storing = "Krok 3 z 3: zapis obrazów rozruchowych"
 reflashing = "Ponowne flashowanie Skyward"
+patching_magisk = "Patching the root framework back into boot"
+patching_magisk_failed = "The root framework could not be patched back"
+
 getting_ready = "Przygotowywanie"
 running_script = "Wykonywanie skryptu instalacyjnego"
 reflashed_one = "Skyward wrócił na partycję recovery slotu {slot}."

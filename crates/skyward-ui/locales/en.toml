@@ -879,6 +879,10 @@ flash_skyward_again = "Flash Skyward again"
 flash_skyward_again_note = "When on, Skyward goes back into the recovery partitions a system update or flashable zip writes over."
 skip_device_check = "Skip the phone check"
 skip_device_check_note = "When on, a package goes in without being checked to be for this phone; one made for another phone may leave this one unable to start."
+patch_magisk = "Patch the root framework after flashing"
+patch_magisk_note = "When on, a system install or flashable zip that writes over boot gets the chosen root framework patched back in."
+magisk_branch = "Root framework"
+
 
 # How installing from each source is named: on the install page, and as
 # the title of the page that installs.
@@ -911,6 +915,9 @@ system_writing = "Step 2 of 3: writing the system {p}%"
 system_verifying = "Step 2 of 3: verifying the system {p}%"
 system_storing = "Step 3 of 3: keeping its boot images"
 reflashing = "Flashing Skyward again"
+patching_magisk = "Patching the root framework back into boot"
+patching_magisk_failed = "The root framework could not be patched back"
+
 getting_ready = "Getting ready"
 running_script = "Running the install script"
 reflashed_one = "Skyward went back into slot {slot}'s recovery partition."

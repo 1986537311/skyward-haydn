@@ -15,7 +15,7 @@ use crate::ota::{self, Log, Status};
 use crate::package::{self, Build, Package, Phone, PhoneCheck, Update};
 use crate::script::{self, Bar, Request};
 use crate::signature::{self, Verdict};
-use crate::{Command, Event, Failure, Options, Outcome, Reflash, Refusal, Stage, ENGINE_LOG, SCRIPT_LOG};
+use crate::{Command, Event, Failure, MagiskBranch, Options, Outcome, Reflash, Refusal, Stage, ENGINE_LOG, SCRIPT_LOG};
 use anyhow::{anyhow, bail, ensure, Context as _, Result};
 use skyward_sys::worker::{Teller, Worker};
 use skyward_sys::{kmsg, prop};
@@ -608,10 +608,29 @@ fn update_system<S>(ctx: &mut Context, mount: &Mount<S>, update: &Update) -> Res
             if let Some(kept) = &kept {
                 reflash(ctx, kept, Ok(slot.other()));
             }
+            if let Some(branch) = ctx.options.magisk {
+                patch_magisk(ctx, branch, slot.other());
+            }
             Done::Decided(Outcome::Installed { slot: slot.other(), wipe })
         }
         code => Done::Engine(code),
     })
+}
+
+/// Patch the root framework the screen chose back into the boot partition
+/// the install wrote a system over, telling the screen how it went through
+/// the same progress the reflash uses.
+fn patch_magisk(ctx: &Context, branch: MagiskBranch, slot: Slot) {
+    match crate::magisk::patch(branch, Path::new(skyward_block::BY_NAME), slot) {
+        Ok(()) => {
+            let _ = kmsg(&format!("install: {branch} patched back into boot {slot:?}"));
+            ctx.send(Event::Progress(Stage::Magisk { slot }));
+        }
+        Err(e) => {
+            let _ = kmsg(&format!("install: {branch} not patched back into boot: {e:#}"));
+            ctx.send(Event::Progress(Stage::MagiskFailed(format!("{e:#}"))));
+        }
+    }
 }
 
 /// This recovery, held before an install writes, when the screen asked to
@@ -991,6 +1010,11 @@ fn run_script(ctx: &mut Context, size: u64) -> Result<Done> {
     // installs to the other slot switches to.
     if let Some(kept) = &kept {
         reflash(ctx, kept, skyward_vab::boot::next_slot().context("ask which slot starts next"));
+    }
+    if let Some(branch) = ctx.options.magisk
+        && let Ok(next) = skyward_vab::boot::next_slot()
+    {
+        patch_magisk(ctx, branch, next);
     }
     let (code, wipe_cache) = ran?;
     Ok(Done::Script { code, wipe_cache })

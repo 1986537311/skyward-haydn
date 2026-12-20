@@ -73,6 +73,10 @@ enum Cmd {
         /// shipped in place of the modules the phone's partitions keep.
         #[arg(long)]
         modules: Option<PathBuf>,
+        /// A folder of files that go into the ramdisk at /skyward/tools, the
+        /// root frameworks' patchers the install runs.
+        #[arg(long)]
+        tools: Option<PathBuf>,
         #[arg(long)]
         out: PathBuf,
     },
@@ -131,7 +135,7 @@ fn main() -> Result<()> {
             img.kernel = BootImage::read(&kernel)?.kernel;
             write(&out, &img, &img.to_bytes()?)
         }
-        Cmd::Recovery { stock, binary, system_init, config, font, mono, mono_license, modules, out } => {
+        Cmd::Recovery { stock, binary, system_init, config, font, mono, mono_license, modules, tools, out } => {
             let size = partition_size(&stock)?;
             let device = skyward_config::DeviceConfig::load(&config)?;
             let partition = device.stock.as_ref().map_or("recovery", |s| s.partition.as_str()).to_string();
@@ -172,6 +176,14 @@ fn main() -> Result<()> {
                     let name = entry.file_name().to_string_lossy().into_owned();
                     let at = format!("/skyward/modules/{name}");
                     rd.add(&at, 0o644, std::fs::read(entry.path()).with_context(|| format!("read {}", entry.path().display()))?)?;
+                }
+            }
+            if let Some(tools) = tools {
+                for entry in std::fs::read_dir(&tools).with_context(|| format!("read {}", tools.display()))? {
+                    let entry = entry.with_context(|| format!("read {}", tools.display()))?;
+                    let name = entry.file_name().to_string_lossy().into_owned();
+                    let at = format!("/skyward/tools/{name}");
+                    rd.add(&at, 0o755, std::fs::read(entry.path()).with_context(|| format!("read {}", entry.path().display()))?)?;
                 }
             }
             rd.add(paths::FONT, 0o644, read(&font)?)?;

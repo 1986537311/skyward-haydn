@@ -784,6 +784,10 @@ flash_skyward_again = "Прошивати Skyward знову"
 flash_skyward_again_note = "Коли ввімкнено, Skyward повертається в розділи recovery, які перезаписує оновлення системи або zip для прошивання."
 skip_device_check = "Пропускати перевірку моделі"
 skip_device_check_note = "Якщо ввімкнено, пакет встановлюється без перевірки, що він призначений для цього телефона; пакет для іншого телефона може позбавити цей телефон можливості завантажитися."
+patch_magisk = "Patch the root framework after flashing"
+patch_magisk_note = "When on, a system install or flashable zip that writes over boot gets the chosen root framework patched back in."
+magisk_branch = "Root framework"
+
 
 [install.title]
 from_computer = "Встановити з комп’ютера"
@@ -812,6 +816,9 @@ system_writing = "Крок 2 із 3: запис системи {p}%"
 system_verifying = "Крок 2 із 3: перевірка системи {p}%"
 system_storing = "Крок 3 із 3: збереження завантажувальних образів"
 reflashing = "Повторне прошивання Skyward"
+patching_magisk = "Patching the root framework back into boot"
+patching_magisk_failed = "The root framework could not be patched back"
+
 getting_ready = "Підготовка"
 running_script = "Виконання скрипта встановлення"
 reflashed_one = "Skyward повернуто в розділ recovery слота {slot}."

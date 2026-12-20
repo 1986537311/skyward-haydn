@@ -9,6 +9,7 @@ use crate::app::{Place, State, SystemZone, SCREEN_OFF, TIME_ZONES};
 use crate::Lang;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
+use skyward_install::MagiskBranch;
 
 /// How long settings stand unchanged before they are written, so a slider
 /// dragged across the page is written once, after the hand stops.
@@ -81,6 +82,11 @@ pub struct Install {
     pub keep_recovery: bool,
     /// A package is installed without being checked to be for this phone.
     pub skip_device_check: bool,
+    /// After an install writes over boot, the chosen root framework is
+    /// patched back into it.
+    pub patch_magisk: bool,
+    /// The root framework the install patches back, as its tag.
+    pub magisk_branch: String,
 }
 
 /// What a backup takes and where it goes.
@@ -153,6 +159,8 @@ impl Settings {
                 check_signature: state.check_signature,
                 keep_recovery: state.keep_recovery,
                 skip_device_check: state.skip_device_check,
+                patch_magisk: state.patch_magisk,
+                magisk_branch: state.magisk_branch.tag().to_string(),
             },
             backup: Backup {
                 parts: names(&state.backup, &PARTS),
@@ -221,6 +229,10 @@ impl Settings {
         state.check_signature = self.install.check_signature;
         state.keep_recovery = self.install.keep_recovery;
         state.skip_device_check = self.install.skip_device_check;
+        state.patch_magisk = self.install.patch_magisk;
+        if let Some(branch) = MagiskBranch::from_tag(&self.install.magisk_branch) {
+            state.magisk_branch = branch;
+        }
         state.backup = picked(&self.backup.parts, &PARTS);
         match self.backup.to.as_str() {
             STORAGE => state.backup_to = Place::Storage,

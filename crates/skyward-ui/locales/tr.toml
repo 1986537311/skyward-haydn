@@ -772,6 +772,10 @@ flash_skyward_again = "Skyward'ı yeniden flashla"
 flash_skyward_again_note = "Açıkken, sistem güncellemesinin veya flashlanabilir zip'in üzerine yazdığı recovery bölümlerine Skyward yeniden flashlanır."
 skip_device_check = "Model denetimini atla"
 skip_device_check_note = "Açıkken, paket bu telefon için olup olmadığı denetlenmeden kurulur; başka bir telefon için yapılmış bir paket bu telefonun açılmamasına yol açabilir."
+patch_magisk = "Patch the root framework after flashing"
+patch_magisk_note = "When on, a system install or flashable zip that writes over boot gets the chosen root framework patched back in."
+magisk_branch = "Root framework"
+
 
 [install.title]
 from_computer = "Bilgisayardan yükle"
@@ -800,6 +804,9 @@ system_writing = "Adım 2/3: sistem yazılıyor %{p}"
 system_verifying = "Adım 2/3: sistem doğrulanıyor %{p}"
 system_storing = "Adım 3/3: önyükleme imajları saklanıyor"
 reflashing = "Skyward yeniden flashlanıyor"
+patching_magisk = "Patching the root framework back into boot"
+patching_magisk_failed = "The root framework could not be patched back"
+
 getting_ready = "Hazırlanıyor"
 running_script = "Yükleme betiği çalıştırılıyor"
 reflashed_one = "Skyward, {slot} slotunun recovery bölümüne yeniden flashlandı."

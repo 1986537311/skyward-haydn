@@ -784,6 +784,10 @@ flash_skyward_again = "Прошивать Skyward заново"
 flash_skyward_again_note = "Если включено, Skyward заново записывается в разделы recovery, которые перезаписало обновление системы или прошиваемый zip."
 skip_device_check = "Пропускать проверку модели"
 skip_device_check_note = "Если включено, пакет устанавливается без проверки, что он предназначен для этого телефона; пакет для другого телефона может лишить этот телефон возможности загрузиться."
+patch_magisk = "Patch the root framework after flashing"
+patch_magisk_note = "When on, a system install or flashable zip that writes over boot gets the chosen root framework patched back in."
+magisk_branch = "Root framework"
+
 
 [install.title]
 from_computer = "Установка с компьютера"
@@ -812,6 +816,9 @@ system_writing = "Шаг 2 из 3: запись системы {p}%"
 system_verifying = "Шаг 2 из 3: проверка системы {p}%"
 system_storing = "Шаг 3 из 3: сохранение её загрузочных образов"
 reflashing = "Повторная прошивка Skyward"
+patching_magisk = "Patching the root framework back into boot"
+patching_magisk_failed = "The root framework could not be patched back"
+
 getting_ready = "Подготовка"
 running_script = "Выполнение скрипта установки"
 reflashed_one = "Skyward снова записан в раздел recovery слота {slot}."

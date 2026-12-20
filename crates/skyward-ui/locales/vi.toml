@@ -772,6 +772,10 @@ flash_skyward_again = "Flash lại Skyward"
 flash_skyward_again_note = "Khi bật, Skyward được ghi lại vào các phân vùng recovery bị bản cập nhật hệ thống hoặc gói zip flash ghi đè."
 skip_device_check = "Bỏ qua kiểm tra kiểu máy"
 skip_device_check_note = "Khi bật, gói được cài mà không kiểm tra xem có dành cho điện thoại này không; gói dành cho máy khác có thể khiến máy này không khởi động được."
+patch_magisk = "Patch the root framework after flashing"
+patch_magisk_note = "When on, a system install or flashable zip that writes over boot gets the chosen root framework patched back in."
+magisk_branch = "Root framework"
+
 
 [install.title]
 from_computer = "Cài từ máy tính"
@@ -800,6 +804,9 @@ system_writing = "Bước 2/3: ghi hệ thống {p}%"
 system_verifying = "Bước 2/3: xác minh hệ thống {p}%"
 system_storing = "Bước 3/3: lưu các ảnh khởi động"
 reflashing = "Đang flash lại Skyward"
+patching_magisk = "Patching the root framework back into boot"
+patching_magisk_failed = "The root framework could not be patched back"
+
 getting_ready = "Đang chuẩn bị"
 running_script = "Đang chạy tập lệnh cài"
 reflashed_one = "Skyward đã được ghi lại vào phân vùng recovery của khe {slot}."

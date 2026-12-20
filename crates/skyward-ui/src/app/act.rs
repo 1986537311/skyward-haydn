@@ -110,6 +110,7 @@ impl App {
                     Switch::Signature => &mut self.state.check_signature,
                     Switch::SkipDeviceCheck => &mut self.state.skip_device_check,
                     Switch::KeepRecovery => &mut self.state.keep_recovery,
+                    Switch::PatchMagisk => &mut self.state.patch_magisk,
                     Switch::ShowPassword => &mut self.state.show_password,
                     Switch::KeepBackups => &mut self.state.keep_backups,
                     Switch::KeepSystems => &mut self.state.keep_systems,
@@ -479,6 +480,10 @@ impl App {
             }
             Action::BackupPart(k) => {
                 self.state.backup[k].toggle();
+                self.refresh();
+            }
+            Action::MagiskBranch(branch) => {
+                self.state.magisk_branch = branch;
                 self.refresh();
             }
             Action::BackupTo(place) => {

@@ -766,6 +766,10 @@ flash_skyward_again = "自动重新刷入 Skyward"
 flash_skyward_again_note = "开启后，安装系统更新或刷机包时被覆盖的 recovery 分区将重新刷入 Skyward。"
 skip_device_check = "跳过机型校验"
 skip_device_check_note = "开启后不再核对安装包与备份是否属于本机，写入其他机型的内容可能导致手机无法开机。"
+patch_magisk = "刷入系统后自动修补面具"
+patch_magisk_note = "开启后，安装系统更新或刷机包覆盖 boot 时，自动把选中的 Root 框架修补回去。"
+magisk_branch = "Root 框架"
+
 
 [install.title]
 from_computer = "通过电脑安装"
@@ -794,6 +798,9 @@ system_writing = "第 2 步，共 3 步：写入系统 {p}%"
 system_verifying = "第 2 步，共 3 步：校验系统 {p}%"
 system_storing = "第 3 步，共 3 步：保存启动镜像"
 reflashing = "正在重新刷入 Skyward"
+patching_magisk = "正在把 Root 框架修补回 boot"
+patching_magisk_failed = "Root 框架未能修补回 boot"
+
 getting_ready = "正在准备"
 running_script = "正在运行安装脚本"
 reflashed_one = "已将 Skyward 重新刷入槽位 {slot} 的 recovery 分区。"

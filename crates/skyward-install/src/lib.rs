@@ -10,6 +10,7 @@ pub mod commands;
 pub mod fuse;
 pub mod image;
 pub mod keep;
+pub mod magisk;
 pub mod ota;
 pub mod package;
 pub mod script;
@@ -23,6 +24,7 @@ mod ffs;
 mod run;
 
 pub use image::{Candidate, Filesystem, ImageKind, Place, Ramdisk, Target};
+pub use magisk::MagiskBranch;
 pub use package::PhoneCheck;
 #[cfg(target_os = "android")]
 pub use run::{Detach, Installer};
@@ -92,6 +94,9 @@ pub struct Options {
     /// the names this phone answers to, or none where the screen asked for
     /// the check to be left out.
     pub phone: PhoneCheck,
+    /// The root framework the install patches back into the boot partition
+    /// it wrote a system over, none where the screen left it out.
+    pub magisk: Option<MagiskBranch>,
 }
 
 /// What the installer tells the screen, in the order it happens.
@@ -182,6 +187,11 @@ pub enum Stage {
     /// This recovery is written back into the recovery partitions the
     /// install wrote over, and read back: bytes so far, of all.
     Reflashing { done: u64, total: u64 },
+    /// A root framework is patched back into the boot partition of this
+    /// slot, once the install wrote a system over it.
+    Magisk { slot: Slot },
+    /// A root framework could not be patched back, for this reason.
+    MagiskFailed(String),
     /// Room for a system is set aside in the data partition: bytes so far,
     /// of all.
     Allocating { done: u64, total: u64 },
