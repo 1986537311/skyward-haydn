@@ -174,7 +174,7 @@ fn main() -> Result<()> {
                 for entry in std::fs::read_dir(&modules).with_context(|| format!("read {}", modules.display()))? {
                     let entry = entry.with_context(|| format!("read {}", modules.display()))?;
                     let name = entry.file_name().to_string_lossy().into_owned();
-                    let at = format!("/skyward/modules/{name}");
+                    let at = format!("skyward/modules/{name}");
                     rd.add(&at, 0o644, std::fs::read(entry.path()).with_context(|| format!("read {}", entry.path().display()))?)?;
                 }
             }
@@ -182,7 +182,7 @@ fn main() -> Result<()> {
                 for entry in std::fs::read_dir(&tools).with_context(|| format!("read {}", tools.display()))? {
                     let entry = entry.with_context(|| format!("read {}", tools.display()))?;
                     let name = entry.file_name().to_string_lossy().into_owned();
-                    let at = format!("/skyward/tools/{name}");
+                    let at = format!("skyward/tools/{name}");
                     rd.add(&at, 0o755, std::fs::read(entry.path()).with_context(|| format!("read {}", entry.path().display()))?)?;
                 }
             }

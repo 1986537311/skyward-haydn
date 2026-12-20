@@ -207,6 +207,14 @@ impl Ramdisk {
     }
 
     fn insert(&mut self, name: &str, mode: u32, data: Vec<u8>) -> Result<()> {
+        // The kernel reads an entry whose name starts with `/` from the root,
+        // so it works in the archive only while the directory is already
+        // there. A tool that sorts the archive (Magisk's patcher does) moves
+        // such an entry before the directory, and the kernel then leaves it
+        // out. Names stay relative, as the rest of the archive's are.
+        if name.is_empty() || name.starts_with('/') || name.ends_with('/') {
+            bail!("{name:?} is not a relative name in the ramdisk");
+        }
         if self.find(name).is_some() {
             bail!("{name} is already in the ramdisk");
         }
@@ -360,6 +368,19 @@ mod tests {
         assert_eq!((bin.mode, bin.data.as_slice()), (S_IFREG | 0o750, b"binary".as_slice()));
         assert_eq!(back.find("dev/console").unwrap().rdev, (5, 1));
         assert!(rd.add("system/bin/recovery", 0o644, Vec::new()).is_err());
+    }
+
+    #[test]
+    fn a_name_in_the_ramdisk_is_relative() {
+        let mut rd = Ramdisk { entries: Vec::new() };
+        for name in ["/skyward/modules/focaltech_touch.ko", "skyward/modules/", ""] {
+            let err = rd.add(name, 0o644, Vec::new()).unwrap_err().to_string();
+            assert!(err.contains("not a relative name"), "{name:?} was taken: {err}");
+        }
+        assert!(rd.entries.is_empty(), "no entry was left behind");
+        rd.add("skyward/modules/focaltech_touch.ko", 0o644, Vec::new()).unwrap();
+        let names: Vec<&str> = rd.entries.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["skyward", "skyward/modules", "skyward/modules/focaltech_touch.ko"]);
     }
 
     #[test]
