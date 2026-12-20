@@ -12,7 +12,7 @@ use skyward_ui::app::{App, Data, Keys, Screen};
 use skyward_ui::{Canvas, Fonts, Lang};
 use skyward_vab::{Slot, SnapshotState};
 use std::fs::File;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const W: u32 = 1080;
 const H: u32 = 2400;
@@ -76,7 +76,7 @@ fn sample_apps() -> Vec<InstalledApp> {
     ]
 }
 
-fn render(out: &PathBuf, name: &str, screen: Screen, configure: impl FnOnce(&mut App), now: u64) -> anyhow::Result<()> {
+fn render(out: &Path, name: &str, screen: Screen, configure: impl FnOnce(&mut App), now: u64) -> anyhow::Result<()> {
     let fonts = fonts()?;
     let info = info();
     let mut app = App::new(screen, W, H, PPD);
@@ -95,11 +95,11 @@ fn render(out: &PathBuf, name: &str, screen: Screen, configure: impl FnOnce(&mut
 
 fn fonts() -> anyhow::Result<Fonts> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    Ok(Fonts::load(
+    Fonts::load(
         root.join("resources/fonts/MiSansVF.ttf"),
         0,
         root.join("resources/fonts/KirkMono-Regular.ttf"),
-    )?)
+    )
 }
 
 fn splash_check() {
@@ -125,7 +125,7 @@ fn splash_check() {
 /// The home page as the unlock flow leaves it: through the launch screen,
 /// the unlock page and the data partition opening, rather than built at
 /// home from the start.
-fn home_after_unlock(out: &PathBuf) -> anyhow::Result<()> {
+fn home_after_unlock(out: &Path) -> anyhow::Result<()> {
     let fonts = fonts()?;
     let info = info();
     let mut app = App::new(Screen::Splash, W, H, PPD);

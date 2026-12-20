@@ -9953,10 +9953,11 @@ pub fn phrase(spelling: &str) -> Option<(char, char)> {
     }
     for i in (1..spelling.len()).rev() {
         let (a, b) = spelling.split_at(i);
-        if is_syllable(a) && is_syllable(b) {
-            if let (Some(&x), Some(&y)) = (candidates(a, 1).first(), candidates(b, 1).first()) {
-                return Some((x, y));
-            }
+        if is_syllable(a)
+            && is_syllable(b)
+            && let (Some(&x), Some(&y)) = (candidates(a, 1).first(), candidates(b, 1).first())
+        {
+            return Some((x, y));
         }
     }
     None

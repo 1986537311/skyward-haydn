@@ -106,10 +106,8 @@ pub fn parse(html: &str) -> Page {
             if in_anchor && anchor_text.is_empty() {
                 anchor_text = attribute(tag, "alt").map(|a| decode(a).trim().to_string()).unwrap_or_default();
             }
-        } else if BLOCK.contains(&name) {
-            if !text.trim().is_empty() {
-                text.push('\n');
-            }
+        } else if BLOCK.contains(&name) && !text.trim().is_empty() {
+            text.push('\n');
         }
         if !rest.is_empty() {
             text.push_str(rest);
@@ -118,7 +116,7 @@ pub fn parse(html: &str) -> Page {
             }
         }
     }
-    page.text = text.lines().map(|line| collapse(line)).filter(|line| !line.is_empty()).collect::<Vec<_>>().join("\n");
+    page.text = text.lines().map(collapse).filter(|line| !line.is_empty()).collect::<Vec<_>>().join("\n");
     page
 }
 

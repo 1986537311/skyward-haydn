@@ -656,7 +656,7 @@ mod tests {
 
     #[test]
     fn a_tap_on_the_launch_screen_brings_the_unlock_page_up_at_once() {
-        let (f, i) = (fonts(), info());
+        let (f, _i) = (fonts(), info());
         let mut app = App::new(Screen::Splash, W, H, PPD);
         app.arrive();
         app.data_waiting(Some((0, Keys::Digits)));

@@ -65,7 +65,7 @@ fn gpt_active_at(disk: &[u8], sector: usize) -> Option<Slot> {
             break;
         }
         let entry = &disk[at..at + GPT_ENTRY_SIZE];
-        let name = entry[GPT_NAME_AT..].chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]])).take_while(|&c| c != 0).collect::<Vec<_>>();
+        let name = entry[GPT_NAME_AT..].as_chunks::<2>().0.iter().map(|b| u16::from_le_bytes(*b)).take_while(|&c| c != 0).collect::<Vec<_>>();
         let Some(name) = String::from_utf16(&name).ok() else { continue };
         if let Some(slot) = match name.as_str() {
             "boot_a" => Some(Slot::A),
