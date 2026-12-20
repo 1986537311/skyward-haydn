@@ -127,22 +127,28 @@ fn magisk(boot: &Path, _branch: MagiskBranch) -> Result<()> {
         std::io::copy(&mut src, &mut dst).with_context(|| format!("unpack {inside}"))?;
     }
     let shown = format!("sh boot_patch.sh {}", boot.display());
-    let status = Command::new("sh")
+    // The framework reads the partition its own files are kept on before
+    // /data opens (metadata on phones that have it). The recovery has no
+    // running framework to ask, so name the partition here.
+    let preinit = Path::new("/dev/block/by-name/metadata").exists().then_some("metadata");
+    let mut patch = Command::new("sh");
+    patch
         .arg("boot_patch.sh")
         .arg(boot)
         .current_dir(&bin)
         .env("MAGISKBIN", &bin)
         // The patch is made the way the framework's own app makes it: as a
-        // boot-mode patch, so the script reads the read-only pre-init
-        // partition (metadata) that the framework keeps its own files on.
+        // boot-mode patch, so the script reads the pre-init partition.
         .env("BOOTMODE", "true")
         .env("KEEPVERITY", "true")
         .env("KEEPFORCEENCRYPT", "true")
         .env("PATCHVBMETAFLAG", "false")
         .env("RECOVERYMODE", "false")
-        .env("OUTFD", "1")
-        .status()
-        .with_context(|| format!("run {shown}"))?;
+        .env("OUTFD", "1");
+    if let Some(preinit) = preinit {
+        patch.env("PREINITDEVICE", preinit);
+    }
+    let status = patch.status().with_context(|| format!("run {shown}"))?;
     if status.success() {
         Ok(())
     } else {
