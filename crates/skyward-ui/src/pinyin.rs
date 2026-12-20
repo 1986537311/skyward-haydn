@@ -20932,23 +20932,32 @@ pub const PINYIN: &[(&str, char)] = &[
 ];
 
 
-/// The characters whose pinyin begins with prefix, the most used first,
-/// up to limit. The prefix is written without tones, u-umlaut as v.
+/// The characters whose pinyin begins with `prefix`, the most used first,
+/// up to `limit`. The prefix is written without tones, u-umlaut as v.
+/// Typing past a whole syllable (ni → nih) keeps showing the syllable it
+/// began as, so the candidates never vanish while a word is being typed.
 pub fn candidates(prefix: &str, limit: usize) -> Vec<char> {
     let prefix = prefix.trim().to_ascii_lowercase();
     if prefix.is_empty() {
         return Vec::new();
     }
-    let mut found: Vec<char> = Vec::new();
-    for (py, ch) in PINYIN {
-        if py.starts_with(&prefix) && !found.contains(ch) {
-            found.push(*ch);
-            if found.len() == limit {
-                break;
+    let mut p = prefix.as_str();
+    while !p.is_empty() {
+        let mut found: Vec<char> = Vec::new();
+        for (py, ch) in PINYIN {
+            if py.starts_with(p) && !found.contains(ch) {
+                found.push(*ch);
+                if found.len() == limit {
+                    return found;
+                }
             }
         }
+        if !found.is_empty() {
+            return found;
+        }
+        p = &p[..p.len() - 1];
     }
-    found
+    Vec::new()
 }
 
 #[cfg(test)]
@@ -20967,6 +20976,13 @@ mod tests {
     #[test]
     fn no_prefix_reads_nothing() {
         assert!(candidates("", 10).is_empty());
-        assert!(candidates("xyz", 10).is_empty(), "no character reads xyz");
+    }
+
+    #[test]
+    fn typing_past_a_syllable_keeps_its_candidates() {
+        let nih = candidates("nih", 20);
+        assert!(nih.contains(&'你'), "nih falls back to ni");
+        let nihao = candidates("nihao", 20);
+        assert!(nihao.contains(&'你'), "nihao falls back to ni");
     }
 }

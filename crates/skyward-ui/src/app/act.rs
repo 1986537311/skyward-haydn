@@ -959,6 +959,14 @@ impl App {
                 self.state.pinyin_buf.pop();
                 self.refresh();
             }
+            Cap::Space if self.state.pinyin => {
+                // The space bar takes the first candidate, like an IME.
+                if let Some(&ch) = crate::pinyin::candidates(&self.state.pinyin_buf, 1).first() {
+                    self.state.pinyin_buf.clear();
+                    self.typed(Some(ch));
+                    self.refresh();
+                }
+            }
             Cap::Char(ch) => {
                 let shifted = self.state.layer == Layer::Shifted;
                 self.typed(Some(if shifted { ch.to_ascii_uppercase() } else { ch }));
@@ -1299,6 +1307,58 @@ mod tests {
         assert_eq!(app.screen(), Screen::ScreenOff, "return opens the first result");
         app.key(Key::Back, 0);
         assert_eq!(app.screen(), Screen::Search);
+    }
+
+    #[test]
+    fn tapping_a_candidate_types_it_into_the_field() {
+        let (f, i) = (fonts(), info());
+        let mut app = opened(Screen::Search, &f, &i);
+        app.act(Action::Type(Cap::Ime), 0);
+        app.act(Action::Type(Cap::Char('n')), 0);
+        app.act(Action::Type(Cap::Char('i')), 0);
+        // The candidate bar shows; a tap on 你 types it.
+        tap(&mut app, &f, &i, Action::Pinyin('你'));
+        assert_eq!(app.state.search, "你");
+    }
+
+    #[test]
+    fn pinyin_types_a_character_per_spelling() {
+        let (f, i) = (fonts(), info());
+        let mut app = opened(Screen::Search, &f, &i);
+        app.act(Action::Type(Cap::Ime), 0);
+        assert!(app.state.pinyin, "the IME key turns Chinese on");
+        app.act(Action::Type(Cap::Char('n')), 0);
+        app.act(Action::Type(Cap::Char('i')), 0);
+        assert_eq!(app.state.pinyin_buf, "ni");
+        assert_eq!(app.state.search, "", "letters go to the buffer, not the field");
+        app.act(Action::Pinyin('你'), 0);
+        assert_eq!(app.state.search, "你");
+        assert_eq!(app.state.pinyin_buf, "");
+        app.act(Action::Type(Cap::Char('h')), 0);
+        app.act(Action::Type(Cap::Char('a')), 0);
+        app.act(Action::Type(Cap::Char('o')), 0);
+        app.act(Action::Pinyin('好'), 0);
+        assert_eq!(app.state.search, "你好", "characters go in one after another");
+        app.act(Action::Type(Cap::Ime), 0);
+        assert!(!app.state.pinyin);
+        app.act(Action::Type(Cap::Char('!')), 0);
+        assert_eq!(app.state.search, "你好!", "letters go to the field once off");
+        let _ = f;
+        let _ = i;
+    }
+
+    #[test]
+    fn space_takes_the_first_candidate() {
+        let (f, i) = (fonts(), info());
+        let mut app = opened(Screen::Search, &f, &i);
+        app.act(Action::Type(Cap::Ime), 0);
+        app.act(Action::Type(Cap::Char('n')), 0);
+        app.act(Action::Type(Cap::Char('i')), 0);
+        app.act(Action::Type(Cap::Space), 0);
+        assert!(app.state.pinyin_buf.is_empty(), "space commits the spelling");
+        assert_eq!(app.state.search.chars().count(), 1, "and types its first candidate");
+        let _ = f;
+        let _ = i;
     }
 
     #[test]

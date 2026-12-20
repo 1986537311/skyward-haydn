@@ -155,6 +155,8 @@ fn main() -> anyhow::Result<()> {
     std::fs::create_dir_all(&out)?;
     render(&out, "splash.png", Screen::Splash, |_| {}, 1200)?;
     render(&out, "home.png", Screen::Home, |app| app.state.data = Data::Open, 5000)?;
+    render(&out, "pinyin-ni.png", Screen::Search, |app| { app.state.pinyin = true; app.state.pinyin_buf = "ni".into(); }, 5000)?;
+    render(&out, "pinyin-browser.png", Screen::Browser, |app| { app.state.pinyin = true; app.state.pinyin_buf = "ni".into(); }, 5000)?;
     home_after_unlock(&out)?;
     render(
         &out,
