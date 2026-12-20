@@ -7,7 +7,7 @@ use serde::Deserialize;
 /// Where GitHub answers which release of Skyward is the newest: this
 /// repository's own, whose releases carry the image for the Redmi K40 Pro,
 /// the one phone it builds for.
-pub const LATEST: &str = "https://api.github.com/repos/MaYi/skyward-haydn/releases/latest";
+pub const LATEST: &str = "https://api.github.com/repos/40120332/skyward-haydn/releases/latest";
 
 /// The version of GitHub's API the answer is read as.
 const API_VERSION: &str = "2022-11-28";
