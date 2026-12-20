@@ -615,7 +615,20 @@ restore = "還原備份"
 mount = "掛載"
 wipe = "清除資料"
 relabel = "修復 SELinux 上下文"
+browser = "瀏覽器"
+
 filesystems = "檔案系統"
+
+[browser]
+hint = "輸入網址"
+back = "上一頁"
+forward = "下一頁"
+refresh = "重新整理"
+go = "前往"
+loading = "載入中…"
+links = "連結"
+how = "輸入網址，點「前往」開啟。"
+
 
 [home]
 tap_to_see_why = "點按查看原因"
@@ -995,6 +1008,8 @@ advanced = "gaoji gj"
 files = "wenjianguanli wjgl"
 terminal = "zhongduan zd"
 relabel = "xiufuselinuxshangxiawen xfsxw xiufu xf shangxiawen"
+browser = "瀏覽器 網頁 網址"
+
 filesystems = "wenjianxitong wjxt genghuan gh"
 logs = "daochurizhi dcrz rizhi rz"
 update = "xitonggengxin xtgx hebing hb xiazai xz wanzhenggengxinbao wzgxb"

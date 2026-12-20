@@ -625,7 +625,20 @@ restore = "Restauration"
 mount = "Montage"
 wipe = "Effacer les données"
 relabel = "Corriger les contextes SELinux"
+browser = "Browser"
+
 filesystems = "Systèmes de fichiers"
+
+[browser]
+hint = "Enter a web address"
+back = "Back"
+forward = "Forward"
+refresh = "Refresh"
+go = "Go"
+loading = "Loading…"
+links = "Links"
+how = "Enter a web address and tap Go."
+
 
 [home]
 tap_to_see_why = "Appuyez pour voir pourquoi"
@@ -1013,6 +1026,8 @@ advanced = "avance"
 files = "fichiers gestionnaire dossier"
 terminal = "console commande"
 relabel = "contexte corriger etiquette"
+browser = "browser web"
+
 filesystems = "systeme fichiers reparer formater"
 logs = "journaux journal exporter"
 update = "maj mise jour fusion telechargement"

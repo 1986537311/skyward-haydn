@@ -319,6 +319,35 @@ pub struct State {
     pub skyward_job: Option<SkywardJob>,
     /// How fast data went over the network joined in the last second.
     pub traffic: Traffic,
+    /// The browser's page: the address typed, the page shown, and how it
+    /// went.
+    pub browser: Browser,
+}
+
+/// Where the browser's navigation buttons go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Nav {
+    Back,
+    Forward,
+    Refresh,
+}
+
+/// The browser: the address typed and the page it fetched, with where it
+/// has been.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Browser {
+    /// The address in the bar, as it is typed.
+    pub url: Line,
+    /// Where the page shown came from.
+    pub shown: String,
+    /// The places gone before, the one shown last.
+    pub history: Vec<String>,
+    /// Where in `history` the page shown stands.
+    pub at: usize,
+    /// A page is being fetched.
+    pub loading: bool,
+    /// The page fetched, or why it was not.
+    pub page: Option<Result<skyward_net::page::Page, String>>,
 }
 
 impl Default for State {
@@ -447,6 +476,7 @@ impl Default for State {
             skyward_check: SkywardCheck::Idle,
             skyward_job: None,
             traffic: Traffic::default(),
+            browser: Browser::default(),
         }
     }
 }

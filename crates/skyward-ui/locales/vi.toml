@@ -620,7 +620,20 @@ restore = "Khôi phục"
 mount = "Gắn kết"
 wipe = "Xóa dữ liệu"
 relabel = "Sửa ngữ cảnh SELinux"
+browser = "Browser"
+
 filesystems = "Hệ thống tệp"
+
+[browser]
+hint = "Enter a web address"
+back = "Back"
+forward = "Forward"
+refresh = "Refresh"
+go = "Go"
+loading = "Loading…"
+links = "Links"
+how = "Enter a web address and tap Go."
+
 
 [home]
 tap_to_see_why = "Nhấn để xem lý do"
@@ -1004,6 +1017,8 @@ advanced = "nangcao nang cao"
 files = "quanlytep tep taptin quan ly"
 terminal = "donglenh dong lenh"
 relabel = "ngucanh ngu canh sua"
+browser = "browser web"
+
 filesystems = "hethongtep he thong tep"
 logs = "nhatky nhat ky xuat"
 update = "capnhat cap nhat hopnhat taixuong"

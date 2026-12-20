@@ -486,6 +486,55 @@ impl App {
                 self.state.magisk_branch = branch;
                 self.refresh();
             }
+            Action::Browse => {
+                let url = self.state.browser.url.trim().to_string();
+                if url.is_empty() {
+                    return vec![];
+                }
+                return self.browse_to(url);
+            }
+            Action::BrowserNav(nav) => match nav {
+                Nav::Back => {
+                    if self.state.browser.at > 0 {
+                        self.state.browser.at -= 1;
+                        let url = self.state.browser.history[self.state.browser.at].clone();
+                        self.state.browser.url = Line::from(url.clone());
+                        self.state.browser.shown = url.clone();
+                        self.state.browser.loading = true;
+                        self.refresh();
+                        return vec![Effect::Browse(url)];
+                    }
+                }
+                Nav::Forward => {
+                    if self.state.browser.at + 1 < self.state.browser.history.len() {
+                        self.state.browser.at += 1;
+                        let url = self.state.browser.history[self.state.browser.at].clone();
+                        self.state.browser.url = Line::from(url.clone());
+                        self.state.browser.shown = url.clone();
+                        self.state.browser.loading = true;
+                        self.refresh();
+                        return vec![Effect::Browse(url)];
+                    }
+                }
+                Nav::Refresh => {
+                    let url = self.state.browser.shown.clone();
+                    if !url.is_empty() {
+                        self.state.browser.loading = true;
+                        self.refresh();
+                        return vec![Effect::Browse(url)];
+                    }
+                }
+            },
+            Action::OpenLink(i) => {
+                let Some(Ok(page)) = &self.state.browser.page else { return vec![] };
+                let Some(link) = page.links.get(i) else { return vec![] };
+                let href = link.href.trim();
+                if href.is_empty() {
+                    return vec![];
+                }
+                let url = resolve_url(&self.state.browser.shown, href);
+                return self.browse_to(url);
+            }
             Action::BackupTo(place) => {
                 self.state.backup_to = place;
                 self.refresh();
@@ -852,6 +901,7 @@ impl App {
                     BackupField::Note => &mut naming.note,
                 }
             }
+            Screen::Browser => &mut self.state.browser.url,
             _ => return None,
         })
     }
@@ -906,6 +956,7 @@ impl App {
                         return self.act(Action::Open(first.screen), now);
                     }
                 }
+                Screen::Browser => return self.act(Action::Browse, now),
                 Screen::Decrypt if self.state.code.is_empty() => self.say(l.pick(texts::toast::ENTER_LOCK), now),
                 Screen::Decrypt => {
                     let code = std::mem::take(&mut self.state.code);
@@ -1255,5 +1306,40 @@ mod tests {
         app.touch(Touch::Up(0), &f, 0);
         assert_eq!(app.state.held, []);
         assert_eq!(app.state.search, "q");
+    }
+}
+
+/// Resolve a link's `href` against the address of the page it was on: an
+/// address that names its host is kept, one that begins at the root keeps
+/// the host, and one that does neither goes beside the page.
+fn resolve_url(base: &str, href: &str) -> String {
+    if href.contains("://") {
+        return href.to_string();
+    }
+    let (scheme, rest) = match base.split_once("://") {
+        Some((s, r)) => (s, r),
+        None => return href.to_string(),
+    };
+    let (host, path) = match rest.find('/') {
+        Some(i) => (&rest[..i], &rest[i..]),
+        None => (rest, "/"),
+    };
+    if let Some(root) = href.strip_prefix('/') {
+        format!("{scheme}://{host}/{root}")
+    } else {
+        let dir = path.rsplit_once('/').map_or("/", |(d, _)| d);
+        format!("{scheme}://{host}{dir}/{href}")
+    }
+}
+
+#[cfg(test)]
+mod url_tests {
+    use super::resolve_url;
+
+    #[test]
+    fn a_link_resolves_beside_the_page() {
+        assert_eq!(resolve_url("https://cn.bing.com/search?q=a", "/images/x.png"), "https://cn.bing.com/images/x.png");
+        assert_eq!(resolve_url("https://cn.bing.com/a/b.html", "c.html"), "https://cn.bing.com/a/c.html");
+        assert_eq!(resolve_url("https://cn.bing.com/", "https://other.com"), "https://other.com");
     }
 }

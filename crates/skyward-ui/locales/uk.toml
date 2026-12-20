@@ -630,7 +630,20 @@ restore = "Відновлення"
 mount = "Монтування"
 wipe = "Очищення даних"
 relabel = "Виправлення контекстів SELinux"
+browser = "Browser"
+
 filesystems = "Файлові системи"
+
+[browser]
+hint = "Enter a web address"
+back = "Back"
+forward = "Forward"
+refresh = "Refresh"
+go = "Go"
+loading = "Loading…"
+links = "Links"
+how = "Enter a web address and tap Go."
+
 
 [home]
 tap_to_see_why = "Торкніться, щоб побачити причину"
@@ -1022,6 +1035,8 @@ advanced = "dodatkovo"
 files = "faily fail menedzher providnyk"
 terminal = "konsol obolonka komanda"
 relabel = "kontekst vypravyty mitky"
+browser = "browser web"
+
 filesystems = "failova systema vypravlennia fs"
 logs = "zhurnal zhurnaly lohy eksport"
 update = "onovlennia obiednannia zavantazhyty paket"

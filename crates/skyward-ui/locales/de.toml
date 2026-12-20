@@ -620,7 +620,20 @@ restore = "Wiederherstellen"
 mount = "Einhängen"
 wipe = "Daten löschen"
 relabel = "SELinux-Kontexte reparieren"
+browser = "Browser"
+
 filesystems = "Dateisysteme"
+
+[browser]
+hint = "Enter a web address"
+back = "Back"
+forward = "Forward"
+refresh = "Refresh"
+go = "Go"
+loading = "Loading…"
+links = "Links"
+how = "Enter a web address and tap Go."
+
 
 [home]
 tap_to_see_why = "Für Details tippen"
@@ -1004,6 +1017,8 @@ advanced = "erweitert"
 files = "dateien dateimanager ordner"
 terminal = "konsole befehl kommandozeile"
 relabel = "kontext kontexte reparieren"
+browser = "browser web"
+
 filesystems = "dateisystem dateisysteme reparieren aendern"
 logs = "protokoll protokolle exportieren"
 update = "systemupdate aktualisierung aktualisieren herunterladen mergen"

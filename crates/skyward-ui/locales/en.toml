@@ -707,7 +707,20 @@ restore = "Restore backup"
 mount = "Mount"
 wipe = "Wipe data"
 relabel = "Fix SELinux contexts"
+browser = "Browser"
+
 filesystems = "Filesystems"
+
+[browser]
+hint = "Enter a web address"
+back = "Back"
+forward = "Forward"
+refresh = "Refresh"
+go = "Go"
+loading = "Loading…"
+links = "Links"
+how = "Enter a web address and tap Go."
+
 
 [home]
 # Under the word that the second system did not start.
@@ -1155,6 +1168,8 @@ advanced = "advanced"
 files = "files file"
 terminal = "terminal shell"
 relabel = "context restorecon label"
+browser = "browser web http www"
+
 filesystems = "fsck filesystem f2fs ext4"
 logs = "logs dmesg"
 update = "update ota merge snapshot download"

@@ -620,7 +620,20 @@ restore = "Geri yükle"
 mount = "Bağla"
 wipe = "Verileri temizle"
 relabel = "SELinux bağlamlarını düzelt"
+browser = "Browser"
+
 filesystems = "Dosya sistemleri"
+
+[browser]
+hint = "Enter a web address"
+back = "Back"
+forward = "Forward"
+refresh = "Refresh"
+go = "Go"
+loading = "Loading…"
+links = "Links"
+how = "Enter a web address and tap Go."
+
 
 [home]
 tap_to_see_why = "Nedenini görmek için dokunun"
@@ -1004,6 +1017,8 @@ advanced = "gelismis"
 files = "dosya yoneticisi klasor"
 terminal = "komut kabuk konsol"
 relabel = "baglam duzelt onar etiket"
+browser = "browser web"
+
 filesystems = "dosya sistemi onar degistir"
 logs = "gunluk kayit disa aktar"
 update = "guncelleme guncelle birlestir indir"

@@ -243,6 +243,9 @@ pub enum Screen {
     /// A network added by hand: its name, how it is protected and its
     /// password, typed on the screen's keyboard.
     WlanAdd,
+    /// A page of the web, read as its words and links, with the address
+    /// typed on the screen's keyboard.
+    Browser,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -378,6 +381,12 @@ pub enum Action {
     /// Pick the root framework the install patches back into the boot
     /// partition.
     MagiskBranch(MagiskBranch),
+    /// Fetch the address in the browser's bar.
+    Browse,
+    /// Go back, forward, or fetch the page again.
+    BrowserNav(Nav),
+    /// Follow the link at this place in the page shown.
+    OpenLink(usize),
     /// Send the backup to this place.
     BackupTo(Place),
     /// Open a backup found, by its place in the list, to restore it.
@@ -588,6 +597,8 @@ pub enum Effect {
     /// open, and otherwise held until it is, telling how it went with
     /// [`App::screenshot_saved`].
     Screenshot { storage: bool },
+    /// Fetch the page at this address for the browser.
+    Browse(String),
     /// Offer internal storage to a computer over USB, or stop.
     FileTransfer(bool),
     /// Give a computer connected over USB a root shell over adb, or stop.
@@ -2033,6 +2044,35 @@ impl App {
     pub fn set_owner(&mut self, owner: Option<String>) {
         self.state.owner = owner;
         self.refresh();
+    }
+
+    /// The browser's page, fetched, or why it was not. The address asked is
+    /// the one shown once it comes.
+    pub fn set_browser(&mut self, page: Result<skyward_net::page::Page, String>) {
+        let shown = match &page {
+            Ok(_) => self.state.browser.url.trim().to_string(),
+            Err(_) => self.state.browser.shown.clone(),
+        };
+        self.state.browser.page = Some(page);
+        self.state.browser.shown = shown;
+        self.state.browser.loading = false;
+        self.refresh();
+    }
+
+    /// Set off for `url`: it is asked of the runtime, and the pages show it
+    /// once it comes. Where it is a new place, it is kept in the history.
+    pub fn browse_to(&mut self, url: String) -> Vec<Effect> {
+        let b = &mut self.state.browser;
+        b.history.truncate(b.at + 1);
+        if b.history.last() != Some(&url) {
+            b.history.push(url.clone());
+            b.at = b.history.len() - 1;
+        }
+        b.url = Line::from(url.clone());
+        b.shown = url.clone();
+        b.loading = true;
+        self.refresh();
+        vec![Effect::Browse(url)]
     }
 
     /// Take the settings `kept` from the starts before, and speak the

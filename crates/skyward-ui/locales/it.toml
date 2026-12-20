@@ -625,7 +625,20 @@ restore = "Ripristina"
 mount = "Monta"
 wipe = "Cancella dati"
 relabel = "Correggi contesti SELinux"
+browser = "Browser"
+
 filesystems = "File system"
+
+[browser]
+hint = "Enter a web address"
+back = "Back"
+forward = "Forward"
+refresh = "Refresh"
+go = "Go"
+loading = "Loading…"
+links = "Links"
+how = "Enter a web address and tap Go."
+
 
 [home]
 tap_to_see_why = "Tocca per vedere il motivo"
@@ -1013,6 +1026,8 @@ advanced = "avanzate"
 files = "gestione cartelle esplora"
 terminal = "terminale comandi riga"
 relabel = "correggi contesti etichette"
+browser = "browser web"
+
 filesystems = "ripara riparazione formatta cambia"
 logs = "esporta log registri kernel"
 update = "aggiornamento sistema unione scarica"

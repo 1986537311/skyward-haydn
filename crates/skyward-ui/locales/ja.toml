@@ -615,7 +615,20 @@ restore = "復元"
 mount = "マウント"
 wipe = "データを消去"
 relabel = "SELinux コンテキストを修復"
+browser = "Browser"
+
 filesystems = "ファイルシステム"
+
+[browser]
+hint = "Enter a web address"
+back = "Back"
+forward = "Forward"
+refresh = "Refresh"
+go = "Go"
+loading = "Loading…"
+links = "Links"
+how = "Enter a web address and tap Go."
+
 
 [home]
 tap_to_see_why = "タップして原因を表示"
@@ -995,6 +1008,8 @@ advanced = "shousaisettei shousai"
 files = "fairumaneja fairu kanri"
 terminal = "taminaru sheru"
 relabel = "kontekisuto shuufuku raberu"
+browser = "browser web"
+
 filesystems = "fairushisutemu shuufuku henkou"
 logs = "rogu ekusupoto roguekusupoto"
 update = "shisutemuappudeto appudeto koushin maji daunrodo"

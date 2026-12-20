@@ -615,7 +615,20 @@ restore = "Pulihkan"
 mount = "Mount"
 wipe = "Hapus data"
 relabel = "Perbaiki konteks SELinux"
+browser = "Browser"
+
 filesystems = "Sistem file"
+
+[browser]
+hint = "Enter a web address"
+back = "Back"
+forward = "Forward"
+refresh = "Refresh"
+go = "Go"
+loading = "Loading…"
+links = "Links"
+how = "Enter a web address and tap Go."
+
 
 [home]
 tap_to_see_why = "Ketuk untuk lihat sebabnya"
@@ -995,6 +1008,8 @@ advanced = "lanjutan"
 files = "pengelola berkas folder"
 terminal = "perintah konsol"
 relabel = "perbaiki konteks selinux"
+browser = "browser web"
+
 filesystems = "sistem berkas perbaiki ubah"
 logs = "ekspor log catatan"
 update = "pembaruan perbarui unduh gabungkan sistem"

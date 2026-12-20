@@ -1,7 +1,7 @@
 use crate::app::{
     Action, AppAsk, AppEnd, BackupAt, BackupEnd, BackupField, BackupJob, Check, ClashChoice, Confirm, Damage, Data, Dock, DownloadEnd, EraseStop, Field, FileKind,
     FileOp, FileTask, Folder, Frame, FsAction, FsChoice, FsRow, Have, HeroArt, Hit, Install, JobEnd, Keep, Keys, LeftOut, LeftOutWhy, Log,
-    Menu, Missing, ModuleStage, Part, Pick, Place, Region, Rows,
+    Menu, Missing, ModuleStage, Nav, Part, Pick, Place, Region, Rows,
     Screen, SkywardCheck, SkywardEnd, SkywardJob, SkywardStage, Slider, Source, State, Switch, SystemsWork, Target, UsbDrive, UsbLink, Wanted, Wipe,
     ADDABLE, BACKUP_PARTS, DATA_PART, DATA_PARTITION, DOWNLOADS, FASTBOOT_CHOICES, LOGS, MEDIA_PART, SCREEN_OFF, TARGETS, TIME_ZONES, UTC, WIPES, installs, listed, slider_place, starting,
 };
@@ -126,6 +126,7 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::WlanPassword => wlan_password(cx),
         Screen::WlanNetwork => wlan_network(cx),
         Screen::WlanAdd => wlan_add(cx),
+        Screen::Browser => browser(cx),
     }
 }
 
@@ -1950,6 +1951,56 @@ pub fn search(cx: &Ctx) -> Frame {
     Frame { back: false, header: false, caret: Some(field.caret), fields: vec![(Action::Caret, field.text)], ..Frame::new(t, c, out, find, 0.0) }
 }
 
+/// A page of the web, read as its words and links: the address in the bar,
+/// the buttons back, forward and fetch again, and the page's words with its
+/// links to follow.
+pub fn browser(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let m = &t.m;
+    let mut c = long_page(cx);
+    let mut out = Vec::new();
+    let (at, _) = widgets::search_layout(t);
+    let field = widgets::search_field(&mut c, t, f, at.x, at.w, at.y + at.h / 2.0, &s.browser.url, l.pick(texts::browser::HINT));
+    out.push(Hit { rect: field.text.rect, action: Action::Caret });
+    let mut top = field.field.y + field.field.h + m.dp(10.0);
+    let nav_rows = [Row::new(l.pick(texts::browser::BACK)), Row::new(l.pick(texts::browser::FORWARD)), Row::new(l.pick(texts::browser::REFRESH))];
+    let nav = widgets::list(&mut c, t, f, top, &nav_rows);
+    out.extend(hits(&nav.rows, &[Action::BrowserNav(Nav::Back), Action::BrowserNav(Nav::Forward), Action::BrowserNav(Nav::Refresh)]));
+    top = nav.bottom + m.dp(10.0);
+    match &s.browser.page {
+        Some(Ok(page)) => {
+            if let Some(title) = &page.title {
+                top = widgets::section(&mut c, t, f, top, title);
+            }
+            if !page.text.is_empty() {
+                top = widgets::footnote(&mut c, t, f, top, &page.text);
+            }
+            if !page.links.is_empty() {
+                top = widgets::section(&mut c, t, f, top, l.pick(texts::browser::LINKS));
+                let rows: Vec<Row> = page.links.iter().map(|link| Row::new(&link.text).subtitle(&link.href).trail(Trail::Arrow)).collect();
+                let actions: Vec<Action> = (0..page.links.len()).map(Action::OpenLink).collect();
+                let links = widgets::list(&mut c, t, f, top, &rows);
+                out.extend(hits(&links.rows, &actions));
+                top = links.bottom;
+            }
+        }
+        Some(Err(why)) => {
+            top = widgets::footnote(&mut c, t, f, top, why);
+        }
+        None if s.browser.loading => {
+            top = widgets::footnote(&mut c, t, f, top, l.pick(texts::browser::LOADING));
+        }
+        None => {
+            top = widgets::footnote(&mut c, t, f, top, l.pick(texts::browser::HOW));
+        }
+    }
+    keyboard_hits(&mut c, t, f, s, l.pick(texts::browser::GO), &mut out);
+    if let Some(rect) = field.clear {
+        out.push(Hit { rect, action: Action::ClearSearch });
+    }
+    Frame { back: false, header: true, caret: Some(field.caret), fields: vec![(Action::Caret, field.text)], ..Frame::new(t, fit(c, t, top), out, l.pick(texts::page::BROWSER), 0.0) }
+}
+
 /// Backing up: what to take, where it goes, and how.
 pub fn backup(cx: &Ctx) -> Frame {
     let (t, f, s, i, l) = (cx.t, cx.f, cx.state, cx.info, cx.state.lang);
@@ -2493,6 +2544,7 @@ pub fn advanced(cx: &Ctx) -> Frame {
     let top = t.m.content_top;
     let tools = widgets::list(&mut c, t, f, top, &[
         Row::new(l.pick(texts::page::SEARCH)).icon(SLATE, Icon::Search),
+        Row::new(l.pick(texts::page::BROWSER)).icon(BLUE, Icon::Globe),
         Row::new(l.pick(texts::page::FILES)).icon(BLUE, Icon::Folder),
         Row::new(l.pick(texts::page::TERMINAL)).icon(SLATE, Icon::Terminal),
         Row::new(l.pick(texts::page::RELABEL)).icon(PURPLE, Icon::Shield),
@@ -2503,6 +2555,7 @@ pub fn advanced(cx: &Ctx) -> Frame {
     ]);
     let out = hits(&tools.rows, &[
         Action::Open(Screen::Search),
+        Action::Open(Screen::Browser),
         Action::Open(Screen::Files),
         Action::Open(Screen::Terminal),
         Action::Open(Screen::Relabel),

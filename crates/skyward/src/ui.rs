@@ -1526,6 +1526,8 @@ struct Pages<'a> {
     /// Asking GitHub for Skyward's newest release, and updating to it.
     skyward_checker: Option<updates::Worker>,
     skyward_updater: Option<updates::Worker>,
+    /// Fetching a page for the browser.
+    browser: Option<updates::Worker>,
     /// The terminal page's shell, from when the page first asks for one.
     shell: Option<pty::Shell>,
     /// The USB drive plugged in, looked for each second.
@@ -1832,6 +1834,7 @@ impl<'a> Pages<'a> {
             downloader: None,
             skyward_checker: None,
             skyward_updater: None,
+            browser: None,
             shell: None,
             plugged: None,
             seen: None,
@@ -2856,13 +2859,20 @@ impl Pages<'_> {
                     self.app.download_ended(end, have, now);
                     fetched = true;
                 }
-                updates::Event::Checked(_) | updates::Event::SkywardChecked(_) | updates::Event::Writing { .. } => {
+                updates::Event::Checked(_) | updates::Event::SkywardChecked(_) | updates::Event::Writing { .. } | updates::Event::Browsed(_) => {
                     unreachable!("a download asks nothing of its own, and writes nothing")
                 }
             }
         }
         if fetched {
             self.downloader = None;
+        }
+        // A page fetched for the browser.
+        let told = self.browser.as_ref().map(updates::Worker::events).unwrap_or_default();
+        for ev in told {
+            let updates::Event::Browsed(page) = ev else { unreachable!("the browser fetches a page and nothing else") };
+            self.app.set_browser(page);
+            self.browser = None;
         }
         Ok(())
     }
@@ -2902,7 +2912,7 @@ impl Pages<'_> {
                     self.app.skyward_ended(end, now);
                     updated = true;
                 }
-                updates::Event::Checked(_) | updates::Event::SkywardChecked(_) => unreachable!("an update asks nothing of its own"),
+                updates::Event::Checked(_) | updates::Event::SkywardChecked(_) | updates::Event::Browsed(_) => unreachable!("an update asks nothing of its own"),
             }
         }
         if updated {
@@ -3375,6 +3385,11 @@ impl Pages<'_> {
                 let probe = cfg.wlan.as_ref().context("the phone's WLAN is not brought up")?.probe.clone();
                 let task = updates::Task::CheckSkyward { probe, codename: cfg.device.codename.clone() };
                 self.skyward_checker = Some(updates::Worker::start(task, self.servers.clone())?);
+            }
+            Effect::Browse(url) => {
+                ensure!(self.browser.is_none(), "a page is being fetched already");
+                let task = updates::Task::Browse { url };
+                self.browser = Some(updates::Worker::start(task, self.servers.clone())?);
             }
             // The zip goes into the recovery's own folder, which is
             // in memory, before its image goes into the recovery

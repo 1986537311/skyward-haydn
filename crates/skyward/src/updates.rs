@@ -53,6 +53,8 @@ pub enum Task {
     /// the recovery partitions of the slot that starts next and of any other
     /// slot that holds Skyward.
     UpdateSkyward { build: Build, probe: String, phone: PhoneCheck, path: PathBuf },
+    /// Fetch the page at `url` for the browser.
+    Browse { url: String },
 }
 
 pub enum Event {
@@ -70,6 +72,8 @@ pub enum Event {
     /// Skyward's build is written into the recovery partitions and read
     /// back: bytes so far, of all.
     Writing { done: u64, total: u64 },
+    /// The browser's page, fetched, or why it was not.
+    Browsed(Result<skyward_net::page::Page, String>),
     Ended(End),
 }
 
@@ -205,6 +209,14 @@ impl Worker {
                         _ => {}
                     }
                     tell(Event::Ended(end));
+                }
+                // A page is read for the browser: its words and links, or
+                // why it was not.
+                Task::Browse { url } => {
+                    let a = http::agent(servers.clone());
+                    *using.lock().expect("the agent is not held by a thread that panicked") = Some(a.clone());
+                    let page = skyward_net::page::fetch(&a, &url).map_err(|e| format!("{e:#}"));
+                    tell(Event::Browsed(page));
                 }
             }
         })?;
