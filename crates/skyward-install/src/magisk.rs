@@ -137,7 +137,7 @@ fn magisk(boot: &Path, _branch: MagiskBranch) -> Result<()> {
         .env("KEEPVERITY", "true")
         .env("KEEPFORCEENCRYPT", "true")
         .env("PATCHVBMETAFLAG", "true")
-        .env("RECOVERYMODE", "true")
+        .env("RECOVERYMODE", "false")
         .env("OUTFD", "1")
         .status()
         .with_context(|| format!("run {shown}"))?;
