@@ -1,0 +1,177 @@
+name: Build for the Redmi K40 Pro
+
+# This fork builds Skyward for the Redmi K40 Pro / K40 Pro+ / Mi 11i / Mi 11X Pro
+# (haydn) alone. Its recovery lives in the boot partition, so the image is made
+# on the stock boot image, taken out of the full update package on Xiaomi's
+# server by the packer and checked against the sum the device file names.
+#
+# Every push is linted, tested and built, handed out on the run. A tag
+# publishes that build as a release, and so does a run started by hand with
+# the box ticked: the release goes by the version the tag names, and the zip
+# in it is the one the recovery's own updater looks for. The tags are this
+# repository's own, cut where it builds; they carry the version Skyward
+# itself carries, and stand on the commits this port adds to it.
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Publish the image built as a release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  # The phone this repository builds for, and the stock build the boot image
+  # comes from, which the image is named after.
+  DEVICE: haydn
+  STOCK: "OS1.0.15.0.UKKCNXM"
+
+jobs:
+  check:
+    name: Lint and test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Lint what runs on the computer
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Test
+        run: cargo test --locked --workspace
+      - name: Lint what runs on the phone
+        run: cargo ndk -t arm64-v8a --platform 30 clippy --locked --workspace --all-targets -- -D warnings
+
+  recovery:
+    name: Recovery for the Redmi K40 Pro
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      # A tag names the version; a build from anywhere else is of the version
+      # the workspace holds, which is what the updater compares releases to.
+      - name: Read the version the build is of
+        id: version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version="$GITHUB_REF_NAME"
+          else
+            version="v$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Build the recovery service for the phone
+        run: cargo ndk -t arm64-v8a --platform 30 build --locked --release -p skyward
+      # It runs as a second system's first program, before any library is
+      # there to load.
+      - name: Build the second system's first program, static
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: cargo ndk -t arm64-v8a --platform 30 build --locked --release -p skyward-system-init --target-dir target/system-init
+      - name: Build the packer
+        run: cargo build --locked --release -p skyward-pack
+      # The partition as the package writes it, which the image is made on:
+      # the sum is the one the device file names, so a package other than the
+      # one this build names stops here.
+      - name: Take the stock boot image out of the package
+        run: target/release/skyward-pack stock --config "devices/$DEVICE.toml" --out "stock/$DEVICE/boot.img"
+      # Each zip is named skyward-, the version, the phone's codename and the
+      # stock build, which is how the updater finds the one for this phone.
+      - name: Pack the recovery
+        id: pack
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          name="skyward-$VERSION-$DEVICE-$STOCK"
+          mkdir out
+          target/release/skyward-pack recovery --stock "stock/$DEVICE/boot.img" \
+            --binary target/aarch64-linux-android/release/skyward \
+            --system-init target/system-init/aarch64-linux-android/release/system-init \
+            --config "devices/$DEVICE.toml" --font resources/fonts/MiSansVF.ttf \
+            --mono resources/fonts/KirkMono-Regular.ttf --mono-license resources/fonts/KirkMono-OFL.txt \
+            --modules "devices/$DEVICE/modules" --tools "devices/$DEVICE/tools" \
+            --out "out/$name.img"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+      # The image is the whole partition, flashed as it is, and most of it
+      # is the room the recovery leaves empty; it is handed out zipped.
+      - name: Zip the image
+        working-directory: out
+        env:
+          NAME: ${{ steps.pack.outputs.name }}
+        run: zip -9 "$NAME.zip" "$NAME.img"
+      # The artifact takes the zip's name.
+      - uses: actions/upload-artifact@v7
+        with:
+          path: out/${{ steps.pack.outputs.name }}.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish the release
+    needs: [check, recovery]
+    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.release)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      # A release goes by its tag to whoever downloads it, and a build by the
+      # version built into it, which is what it holds against the newest
+      # release's tag when it looks for an update: a tag naming another
+      # version than the one built would have the phone find an update in the
+      # very build it runs.
+      - name: Hold the tag against the workspace's version
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::the tag is $GITHUB_REF_NAME, and the workspace builds version $version"
+            exit 1
+          fi
+      # The artifact is a zip, which the download keeps whole under its name,
+      # as it is handed out.
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: skyward-*
+          path: images
+          merge-multiple: true
+          skip-decompress: true
+      - name: Sum the zip
+        working-directory: images
+        run: sha256sum -- *.zip > SHA256SUMS
+      # A tag names the commit to publish, and the release goes on that tag
+      # as it stands; one published before is given the image built now, so
+      # that running the build again for the same tag replaces the file. A
+      # run started by hand publishes the version the workspace holds, cut
+      # here: a version published before is published again from the commit
+      # built now, its tag going with the image, so a tag never names one
+      # commit while the zip in it came from another.
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="$GITHUB_REF_NAME"
+            if gh release view "$tag" >/dev/null 2>&1; then
+              gh release upload "$tag" images/*.zip images/SHA256SUMS --clobber
+            else
+              gh release create "$tag" --title "$tag" --generate-notes \
+                images/*.zip images/SHA256SUMS
+            fi
+          else
+            tag="v$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')"
+            gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
+            gh api -X DELETE "repos/$GH_REPO/git/refs/tags/$tag" 2>/dev/null || true
+            gh release create "$tag" --target "$GITHUB_SHA" \
+              --title "$tag" --generate-notes \
+              images/*.zip images/SHA256SUMS
+          fi

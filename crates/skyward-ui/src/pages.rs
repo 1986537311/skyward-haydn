@@ -568,7 +568,7 @@ pub fn mount(cx: &Ctx) -> Frame {
 
 /// Who made the recovery, and who brought it to this phone, as the About
 /// page names them under its version.
-const AUTHOR: &str = "© 2026 Kirk Lin && venti1112";
+const AUTHOR: &str = "© 2026 Kirk Lin && venti1112 && hxl";
 
 /// About this device, modelled on the stock「我的设备」: the wordmark, the
 /// version and its author over a moving colour field, and the summary,
@@ -1922,7 +1922,7 @@ fn keyboard_hits(c: &mut Canvas, t: &Theme, f: &Fonts, s: &State, enter: &str, o
             let singles = if phrase.is_some() { cands.len().min(8) } else { cands.len() };
             let cells = singles + if phrase.is_some() { 2 } else { 0 };
             let w = (m.w as f32 - gap * (cells as f32 + 1.0)) / cells as f32;
-            let _ = c.fill_round_rect(0.0, y, m.w as f32, kh, m.dp(10.0), t.pal.card);
+            c.fill_round_rect(0.0, y, m.w as f32, kh, m.dp(10.0), t.pal.card);
             let mut x = gap;
             if let Some((a, b)) = phrase {
                 let w2 = w * 2.0 + gap;

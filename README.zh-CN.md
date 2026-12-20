@@ -4,6 +4,11 @@
 
 [English](README.md) | 简体中文
 
+> **这是面向红米 K40 Pro / K40 Pro+ / 小米 11i / 小米 11X Pro（`haydn`）的修改版分叉。**
+> 基于 [venti1112/skyward-hummer](https://github.com/venti1112/skyward-hummer) 与上游
+> [kirklin/skyward](https://github.com/kirklin/skyward)。改动清单见 [CHANGES.md](CHANGES.md)，
+> 署名与本机型随附的文件见 [FORK.md](FORK.md)。许可证仍为 AGPL-3.0-or-later。
+
 Skyward 是使用 Rust 编写的 recovery，从零开始编写。
 
 <p align="center">
@@ -92,6 +97,7 @@ Skyward 是使用 Rust 编写的 recovery，从零开始编写。
 | 小米 13 Ultra | `ishtar` | OS3.0.308.0.WMACNXM（Android 16） |
 | REDMI K60 Pro | `socrates` | OS4.0.0.24.XMKCNXM（Android 17） |
 | 小米 15 Pro | `haotian` | OS3.0.309.0.WOBCNXM（Android 16） |
+| 红米 K40 Pro | `haydn` | OS1.0.15.0.UKKCNXM（Android 14） |
 
 ### 🚧 施工中
 
@@ -119,11 +125,10 @@ Skyward 是使用 Rust 编写的 recovery，从零开始编写。
 | 🚧 REDMI K90 Ultra | `warsaw` | OS3.0.309.0.WHPCNXM（Android 16） |
 | 🚧 REDMI K100 Pro | `athens` | OS4.0.4.0.XPICNXM（Android 17） |
 | 🚧 REDMI K100 Pro Max | `songyuan` | OS4.0.4.0.XGNCNXM（Android 17） |
-| 🚧 红米 K40 Pro | `haydn` | OS1.0.15.0.UKKCNXM（Android 14） |
 
 ## 安装 Skyward
 
-Skyward 需要已解锁的 bootloader。从 [Releases](https://github.com/kirklin/skyward/releases) 下载对应机型的 zip，每个文件都标有机型和代号，例如 Xiaomi 17 Ultra (nezha)。使用 `SHA256SUMS` 核对并解压之后，在手机处于 fastboot 模式的时候，把其中的镜像刷入当前运行槽位的 recovery 分区：
+Skyward 需要已解锁的 bootloader。从本仓库的 [Releases](../../releases) 下载对应机型的 zip，每个文件都标有机型和代号，例如 Xiaomi 17 Ultra (nezha)。使用 `SHA256SUMS` 核对并解压之后，在手机处于 fastboot 模式的时候，把其中的镜像刷入当前运行槽位的 recovery 分区：
 
 ```sh
 unzip skyward-v0.6.1-nezha-OS4.0.4.0.XPACNXM.zip

@@ -4,6 +4,12 @@
 
 English | [简体中文](README.zh-CN.md)
 
+> **This is a modified fork for the Redmi K40 Pro / K40 Pro+ / Mi 11i / Mi 11X Pro (`haydn`).**
+> It is built on [venti1112/skyward-hummer](https://github.com/venti1112/skyward-hummer) and
+> upstream [kirklin/skyward](https://github.com/kirklin/skyward). The changes are listed in
+> [CHANGES.md](CHANGES.md), the attribution and the files this device ships in [FORK.md](FORK.md).
+> The licence stays AGPL-3.0-or-later.
+
 Skyward is a recovery written in Rust, from scratch.
 
 <p align="center">
@@ -112,6 +118,7 @@ waits to be merged, super and the logical partitions in it are not flashed.
 | Xiaomi 13 Ultra | `ishtar` | OS3.0.308.0.WMACNXM (Android 16) |
 | REDMI K60 Pro | `socrates` | OS4.0.0.24.XMKCNXM (Android 17) |
 | Xiaomi 15 Pro | `haotian` | OS3.0.309.0.WOBCNXM (Android 16) |
+| Redmi K40 Pro | `haydn` | OS1.0.15.0.UKKCNXM (Android 14) |
 
 ### 🚧 Under construction
 
@@ -147,13 +154,12 @@ partition the phone lacks.
 | 🚧 REDMI K90 Ultra | `warsaw` | OS3.0.309.0.WHPCNXM (Android 16) |
 | 🚧 REDMI K100 Pro | `athens` | OS4.0.4.0.XPICNXM (Android 17) |
 | 🚧 REDMI K100 Pro Max | `songyuan` | OS4.0.4.0.XGNCNXM (Android 17) |
-| 🚧 Redmi K40 Pro | `haydn` | OS1.0.15.0.UKKCNXM (Android 14) |
 
 ## Installing Skyward
 
-Skyward needs an unlocked bootloader. Download the zip for your phone from
-[Releases](https://github.com/kirklin/skyward/releases), where each shows as the
-phone's model and codename, such as Xiaomi 17 Ultra (nezha). Check it against
+Skyward needs an unlocked bootloader. Download the zip for your phone from this
+repository's [Releases](../../releases), where each shows as the phone's model and
+codename, such as Xiaomi 17 Ultra (nezha). Check it against
 `SHA256SUMS`, unzip it, and flash the image inside to the recovery partition of
 the slot the phone runs from, with the phone in fastboot mode:
 

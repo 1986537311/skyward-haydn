@@ -5,9 +5,9 @@ use anyhow::{bail, ensure, Context, Result};
 use serde::Deserialize;
 
 /// Where GitHub answers which release of Skyward is the newest: this
-/// repository's own, whose releases carry the image for the Ace 5 Pro, the
-/// one phone it builds for.
-pub const LATEST: &str = "https://api.github.com/repos/venti1112/skyward-hummer/releases/latest";
+/// repository's own, whose releases carry the image for the Redmi K40 Pro,
+/// the one phone it builds for.
+pub const LATEST: &str = "https://api.github.com/repos/MaYi/skyward-haydn/releases/latest";
 
 /// The version of GitHub's API the answer is read as.
 const API_VERSION: &str = "2022-11-28";
