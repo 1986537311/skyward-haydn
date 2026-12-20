@@ -2100,12 +2100,18 @@ pub fn device_card_active(c: &mut Canvas, t: &Theme, f: &Fonts, top: f32, title:
 
     let tx = card_x + m.inner + m.icon + m.icon_gap;
     let (tt, tb) = f.heading.ink(m.account_title_px);
-    let (st, sb) = f.body.ink(m.sub_px);
-    let block = (tb - tt) + m.sub_gap + (sb - st);
-    let ink_top = cy - block / 2.0;
     let header_ink = if active == Some(0) { t.pal.accent } else { t.pal.text };
-    c.text_top(&f.heading, title, tx, ink_top, m.account_title_px, header_ink, None);
-    c.text_top(&f.body, sub, tx, ink_top + (tb - tt) + m.sub_gap, m.sub_px, t.pal.subtitle, None);
+    if sub.is_empty() {
+        // A name alone sits centred on the avatar, as the owner's nickname.
+        let ink_top = cy - (tb - tt) / 2.0;
+        c.text_top(&f.heading, title, tx, ink_top, m.account_title_px, header_ink, None);
+    } else {
+        let (st, sb) = f.body.ink(m.sub_px);
+        let block = (tb - tt) + m.sub_gap + (sb - st);
+        let ink_top = cy - block / 2.0;
+        c.text_top(&f.heading, title, tx, ink_top, m.account_title_px, header_ink, None);
+        c.text_top(&f.body, sub, tx, ink_top + (tb - tt) + m.sub_gap, m.sub_px, t.pal.subtitle, None);
+    }
     chevron(c, t, right - m.chevron_inset, cy, t.pal.chevron);
 
     let tone = Tone::page(t);
