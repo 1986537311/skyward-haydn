@@ -257,7 +257,7 @@ pub fn home_with_active(cx: &Ctx, active: Option<Screen>) -> Frame {
     let cards_top = t.m.content_top;
     let mut y = cards_top;
 
-    let sub = i.codename.clone();
+    let sub = String::new();
     // Under the phone's name the card holds only what asks for something to
     // be done: a battery too low to install on, an update waiting to merge,
     // and a restart into the slot the system does not run from now.
@@ -306,7 +306,7 @@ pub fn home_with_active(cx: &Ctx, active: Option<Screen>) -> Frame {
     } else {
         opens.iter().position(|open| active.is_some_and(|a| *open == Some(Action::Open(a)))).map(|k| k + 1)
     };
-    let card = widgets::device_card_active(&mut c, &card, f, y, &i.model, &sub, &rows, card_active, cx.state.avatar.as_ref());
+    let card = widgets::device_card_active(&mut c, &card, f, y, cx.state.owner.as_deref().unwrap_or(&i.model), &sub, &rows, card_active, cx.state.avatar.as_ref());
     out.push(Hit { rect: card.rows[0], action: Action::Open(Screen::About) });
     out.extend(card.rows[1..].iter().zip(&opens).filter_map(|(&rect, open)| open.map(|action| Hit { rect, action })));
     y = card.bottom + t.m.card_gap;
@@ -370,7 +370,7 @@ pub fn home_with_active(cx: &Ctx, active: Option<Screen>) -> Frame {
     ], system_active);
     out.extend(hits(&system.rows, &system_screens.map(Action::Open)));
     let height = fitted(t, system.bottom);
-    Frame { back: false, ..Frame::new(t, c.crop_height(height), out, HOME_TITLE, cards_top) }
+    Frame { back: false, ..Frame::new(t, c.crop_height(height), out, i.model.clone(), cards_top) }
 }
 
 /// What the home page says beside its entry to the systems: the one that

@@ -54,6 +54,9 @@ pub struct State {
     /// The owner's avatar, the picture the phone keeps of its user, shown
     /// in the device card's tile once the data partition has opened.
     pub avatar: Option<Canvas>,
+    /// The owner's name, the nickname the phone's account keeps of its
+    /// user, shown in the device card once the data partition has opened.
+    pub owner: Option<String>,
     /// A computer connected over USB is offered internal storage.
     pub file_transfer: bool,
     /// A computer connected over USB gets a root shell over adb.
@@ -334,6 +337,7 @@ impl Default for State {
             vibrate: true,
             vibration: SLIDER_START,
             avatar: None,
+            owner: None,
             file_transfer: true,
             adb: true,
             reboot: 0,

@@ -1074,6 +1074,15 @@ fn owner_avatar() -> Option<Vec<u8>> {
         .find_map(|path| read(&path))
 }
 
+/// The owner's name: the nickname the installed system's account keeps of
+/// its first user, read from its user record. None where there is none, or
+/// the record cannot be read.
+fn owner_name() -> Option<String> {
+    let xml = fs::read_to_string("/data/system/users/0.xml").ok()?;
+    let name = xml.split("<name>").nth(1)?.split("</name>").next()?.trim().to_string();
+    (!name.is_empty()).then_some(name)
+}
+
 /// Show what the data partition still keeps closed: the first user whose
 /// own files wait on a screen lock they set themselves, with the control
 /// that lock is answered with, or nothing. Users whose credential the phone
@@ -1098,10 +1107,12 @@ fn show_closed(app: &mut App, closed: &[Closed], now: u64) -> Result<()> {
         (c.user, keys)
     });
     app.data_waiting(waiting);
-    // With every file open the device card can show the owner's avatar:
-    // the picture the installed system keeps of its user.
+    // With every file open the device card can show the owner's avatar and
+    // name: the picture the installed system keeps of its user, and the
+    // nickname its account keeps.
     if waiting.is_none() {
         app.set_avatar_bytes(owner_avatar());
+        app.set_owner(owner_name());
     }
     if let Some((user, _)) = waiting
         && let Some(left) = decrypt::held_off(user)?

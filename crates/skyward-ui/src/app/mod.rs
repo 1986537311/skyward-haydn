@@ -2028,6 +2028,13 @@ impl App {
         self.refresh();
     }
 
+    /// The owner's name: the nickname the phone's account keeps of its
+    /// user, taken once the data partition has opened.
+    pub fn set_owner(&mut self, owner: Option<String>) {
+        self.state.owner = owner;
+        self.refresh();
+    }
+
     /// Take the settings `kept` from the starts before, and speak the
     /// language chosen then, or else the one the system `named`, or else
     /// the one the pages last spoke.

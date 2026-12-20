@@ -841,6 +841,10 @@ fn flash_image(ctx: &mut Context, image: &Image, file_name: Option<&str>) -> Res
     }
     let dir = Path::new(skyward_block::BY_NAME);
     let slot = skyward_vab::current_slot()?.context("not an A/B phone")?;
+    // A boot image written over the recovery this phone keeps in boot would
+    // take it away; held here, it goes back after the image is written, and
+    // the chosen root framework is patched back in over it.
+    let kept = hold(ctx, slot)?;
     // A super that does not read lists no partition to write into.
     let rooms = skyward_vab::slot_rooms(slot).unwrap_or_else(|e| {
         let _ = kmsg(&format!("install: super lists no logical partitions: {e:#}"));
@@ -896,6 +900,22 @@ fn flash_image(ctx: &mut Context, image: &Image, file_name: Option<&str>) -> Res
             written?;
             settled?;
         }
+    }
+    // A boot image that writes over this recovery's partition takes Skyward
+    // away, so it goes back, and the chosen root framework is patched back
+    // over it.
+    let holds_recovery = partition == image::recovery_partition(dir);
+    if holds_recovery
+        && let Some(kept) = &kept
+    {
+        let next = slots.first().copied().unwrap_or_else(|| slot.other());
+        reflash(ctx, kept, Ok(next));
+    }
+    if holds_recovery
+        && let Some(branch) = ctx.options.magisk
+        && let Some(next) = slots.first().copied().or(Some(slot.other()))
+    {
+        patch_magisk(ctx, branch, next);
     }
     Ok(Done::Decided(Outcome::Flashed { partition, slots }))
 }
