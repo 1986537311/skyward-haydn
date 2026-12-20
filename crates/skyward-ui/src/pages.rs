@@ -1920,13 +1920,22 @@ fn keyboard_hits(c: &mut Canvas, t: &Theme, f: &Fonts, s: &State, enter: &str, o
             let kh = m.dp(44.0);
             let y = top - kh - m.dp(8.0);
             let gap = m.dp(5.0);
-            let w = (m.w as f32 - gap * (cands.len() as f32 + 1.0)) / cands.len() as f32;
-            let bar = c.fill_round_rect(0.0, y, m.w as f32, kh, m.dp(10.0), t.pal.card);
-            let _ = bar;
-            for (k, ch) in cands.iter().enumerate() {
-                let x = gap + k as f32 * (w + gap);
+            let phrase = crate::pinyin::phrase(&s.pinyin_buf);
+            let singles = if phrase.is_some() { cands.len().min(8) } else { cands.len() };
+            let cells = singles + if phrase.is_some() { 2 } else { 0 };
+            let w = (m.w as f32 - gap * (cells as f32 + 1.0)) / cells as f32;
+            let _ = c.fill_round_rect(0.0, y, m.w as f32, kh, m.dp(10.0), t.pal.card);
+            let mut x = gap;
+            if let Some((a, b)) = phrase {
+                let w2 = w * 2.0 + gap;
+                c.text_center(&f.heading, &format!("{a}{b}"), x + w2 / 2.0, y + kh / 2.0, m.dp(22.0), t.pal.text);
+                out.push(Hit { rect: Rect::new(x, y, w2, kh), action: Action::Phrase(a, b) });
+                x += w2 + gap;
+            }
+            for ch in cands.iter().take(singles) {
                 c.text_center(&f.heading, &ch.to_string(), x + w / 2.0, y + kh / 2.0, m.dp(22.0), t.pal.text);
                 out.push(Hit { rect: Rect::new(x, y, w, kh), action: Action::Pinyin(*ch) });
+                x += w + gap;
             }
         }
     }

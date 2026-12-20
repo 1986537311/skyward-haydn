@@ -540,6 +540,12 @@ impl App {
                 self.typed(Some(ch));
                 self.refresh();
             }
+            Action::Phrase(x, y) => {
+                self.state.pinyin_buf.clear();
+                self.typed(Some(x));
+                self.typed(Some(y));
+                self.refresh();
+            }
             Action::BackupTo(place) => {
                 self.state.backup_to = place;
                 self.refresh();

@@ -389,6 +389,8 @@ pub enum Action {
     OpenLink(usize),
     /// Type the character chosen from the pinyin candidates into the field.
     Pinyin(char),
+    /// Type the two-character word the pinyin spelling reads, into the field.
+    Phrase(char, char),
     /// Send the backup to this place.
     BackupTo(Place),
     /// Open a backup found, by its place in the list, to restore it.
