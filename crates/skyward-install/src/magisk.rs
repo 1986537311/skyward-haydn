@@ -110,13 +110,13 @@ fn magisk(boot: &Path, _branch: MagiskBranch) -> Result<()> {
     let file = std::fs::File::open(&apk).with_context(|| format!("open {}", apk.display()))?;
     let mut zip = zip::ZipArchive::new(file).with_context(|| format!("read {}", apk.display()))?;
     // The binaries boot_patch runs, the daemon it embeds, and the two
-    // scripts, taken from the APK's own folders. The init-ld beside it is
-    // the 32-bit init the patch ships for the kernel's loader.
+    // scripts, taken from the APK's own folders. init-ld is the library
+    // preloaded into the init the patch leaves behind.
     for (inside, out) in [
         ("lib/arm64-v8a/libmagiskboot.so", "magiskboot"),
         ("lib/arm64-v8a/libmagiskinit.so", "magiskinit"),
         ("lib/arm64-v8a/libmagisk.so", "magisk"),
-        ("lib/armeabi-v7a/libmagiskinit.so", "init-ld"),
+        ("lib/arm64-v8a/libinit-ld.so", "init-ld"),
         ("lib/arm64-v8a/libmagiskpolicy.so", "magiskpolicy"),
         ("lib/arm64-v8a/libbusybox.so", "busybox"),
         ("assets/boot_patch.sh", "boot_patch.sh"),
@@ -132,10 +132,13 @@ fn magisk(boot: &Path, _branch: MagiskBranch) -> Result<()> {
         .arg(boot)
         .current_dir(&bin)
         .env("MAGISKBIN", &bin)
-        .env("BOOTMODE", "false")
+        // The patch is made the way the framework's own app makes it: as a
+        // boot-mode patch, so the script reads the read-only pre-init
+        // partition (metadata) that the framework keeps its own files on.
+        .env("BOOTMODE", "true")
         .env("KEEPVERITY", "true")
         .env("KEEPFORCEENCRYPT", "true")
-        .env("PATCHVBMETAFLAG", "true")
+        .env("PATCHVBMETAFLAG", "false")
         .env("RECOVERYMODE", "false")
         .env("OUTFD", "1")
         .status()
