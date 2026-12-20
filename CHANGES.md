@@ -1,4 +1,4 @@
-﻿# Changes in this fork
+# Changes in this fork
 
 This fork is based on [kirklin/skyward](https://github.com/kirklin/skyward) (upstream, 0.6.1) and
 [venti1112/skyward-hummer](https://github.com/venti1112/skyward-hummer). Commits by venti1112 are
