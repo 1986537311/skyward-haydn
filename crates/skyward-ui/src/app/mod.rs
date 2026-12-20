@@ -387,6 +387,8 @@ pub enum Action {
     BrowserNav(Nav),
     /// Follow the link at this place in the page shown.
     OpenLink(usize),
+    /// Type the character chosen from the pinyin candidates into the field.
+    Pinyin(char),
     /// Send the backup to this place.
     BackupTo(Place),
     /// Open a backup found, by its place in the list, to restore it.

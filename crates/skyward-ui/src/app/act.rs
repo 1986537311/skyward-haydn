@@ -535,6 +535,11 @@ impl App {
                 let url = resolve_url(&self.state.browser.shown, href);
                 return self.browse_to(url);
             }
+            Action::Pinyin(ch) => {
+                self.state.pinyin_buf.clear();
+                self.typed(Some(ch));
+                self.refresh();
+            }
             Action::BackupTo(place) => {
                 self.state.backup_to = place;
                 self.refresh();
@@ -937,6 +942,23 @@ impl App {
             self.entering();
         }
         match cap {
+            Cap::Ime => {
+                self.state.pinyin = !self.state.pinyin;
+                self.state.pinyin_buf.clear();
+                self.refresh();
+            }
+            Cap::Char(ch) if self.state.pinyin => {
+                let shifted = self.state.layer == Layer::Shifted;
+                self.state.pinyin_buf.push(if shifted { ch.to_ascii_uppercase() } else { ch });
+                if shifted {
+                    self.state.layer = Layer::Letters;
+                }
+                self.refresh();
+            }
+            Cap::Backspace if self.state.pinyin && !self.state.pinyin_buf.is_empty() => {
+                self.state.pinyin_buf.pop();
+                self.refresh();
+            }
             Cap::Char(ch) => {
                 let shifted = self.state.layer == Layer::Shifted;
                 self.typed(Some(if shifted { ch.to_ascii_uppercase() } else { ch }));

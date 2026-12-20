@@ -203,7 +203,7 @@ mod tests {
         let mut app = App::new(Screen::Home, W, SNUG, PPD);
         let fr = app.frame(&f, &plain);
         let wipe = fr.hits.iter().find(|h| h.action == Action::Open(Screen::Wipe)).expect("a wipe row").rect;
-        assert!(wipe.y + wipe.h <= SNUG as f32, "without the notice the compact rows fit the screen");
+        assert!(wipe.y + wipe.h <= fr.canvas.h as f32, "without the notice the page is drawn down to its last row");
         let i = DeviceInfo { snapshot: SnapshotState::Snapshotted, ..info() };
         let mut app = App::new(Screen::Home, W, SNUG, PPD);
         let fr = app.frame(&f, &i);

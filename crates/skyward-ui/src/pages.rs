@@ -834,7 +834,7 @@ fn code(cx: &Ctx, mut c: Canvas, user: u32, keys: Keys, checking: bool) -> Frame
     let bottom = match keys {
         Keys::Letters => {
             let top = m.h as f32 - widgets::keyboard_height(t);
-            let caps = widgets::keyboard(&mut c, t, f, l, top, s.layer, &s.keys_held(), l.pick(texts::page::DECRYPT));
+            let caps = widgets::keyboard(&mut c, t, f, l, top, s.layer, &s.keys_held(), l.pick(texts::page::DECRYPT), false);
             if takes {
                 out.extend(caps.into_iter().map(|(rect, cap)| Hit { rect, action: Action::Type(cap) }));
             }
@@ -1908,9 +1908,28 @@ pub fn reset(cx: &Ctx) -> Frame {
 /// A page laid out above the on-screen keyboard: where the keyboard's top
 /// is, and its keys as touch targets.
 fn keyboard_hits(c: &mut Canvas, t: &Theme, f: &Fonts, s: &State, enter: &str, out: &mut Vec<Hit>) -> f32 {
-    let top = t.m.h as f32 - widgets::keyboard_height(t);
-    let keys = widgets::keyboard(c, t, f, s.lang, top, s.layer, &s.keys_held(), enter);
+    let m = &t.m;
+    let top = m.h as f32 - widgets::keyboard_height(t);
+    let keys = widgets::keyboard(c, t, f, s.lang, top, s.layer, &s.keys_held(), enter, s.pinyin);
     out.extend(keys.into_iter().map(|(rect, cap)| Hit { rect, action: Action::Type(cap) }));
+    // The characters the pinyin typed so far spells, in a strip over the
+    // keyboard: touching one types it into the field.
+    if s.pinyin {
+        let cands = crate::pinyin::candidates(&s.pinyin_buf, 10);
+        if !cands.is_empty() {
+            let kh = m.dp(44.0);
+            let y = top - kh - m.dp(8.0);
+            let gap = m.dp(5.0);
+            let w = (m.w as f32 - gap * (cands.len() as f32 + 1.0)) / cands.len() as f32;
+            let bar = c.fill_round_rect(0.0, y, m.w as f32, kh, m.dp(10.0), t.pal.card);
+            let _ = bar;
+            for (k, ch) in cands.iter().enumerate() {
+                let x = gap + k as f32 * (w + gap);
+                c.text_center(&f.heading, &ch.to_string(), x + w / 2.0, y + kh / 2.0, m.dp(22.0), t.pal.text);
+                out.push(Hit { rect: Rect::new(x, y, w, kh), action: Action::Pinyin(*ch) });
+            }
+        }
+    }
     top
 }
 

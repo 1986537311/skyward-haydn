@@ -322,6 +322,11 @@ pub struct State {
     /// The browser's page: the address typed, the page shown, and how it
     /// went.
     pub browser: Browser,
+    /// The keyboard types Chinese: letters build a pinyin spelling, and a
+    /// candidate chooses the character.
+    pub pinyin: bool,
+    /// The pinyin spelling typed so far, while [`State::pinyin`] is on.
+    pub pinyin_buf: String,
 }
 
 /// Where the browser's navigation buttons go.
@@ -477,6 +482,8 @@ impl Default for State {
             skyward_job: None,
             traffic: Traffic::default(),
             browser: Browser::default(),
+            pinyin: false,
+            pinyin_buf: String::new(),
         }
     }
 }

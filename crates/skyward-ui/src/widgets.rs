@@ -3240,6 +3240,9 @@ pub enum Cap {
     Enter,
     /// Show another layer.
     Show(Layer),
+    /// Toggle typing in Chinese: the letters then build a pinyin spelling,
+    /// and the candidates above the keyboard choose the character.
+    Ime,
 }
 
 /// The keys between the side keys of each row, per layer. Together the
@@ -3276,7 +3279,7 @@ pub fn keyboard_height(t: &Theme) -> f32 {
 /// each key answers a touch, the gaps between keys shared out among their
 /// neighbours.
 #[allow(clippy::too_many_arguments)]
-pub fn keyboard(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang, top: f32, layer: Layer, pressed: &[Cap], enter: &str) -> Vec<(Rect, Cap)> {
+pub fn keyboard(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang, top: f32, layer: Layer, pressed: &[Cap], enter: &str, pinyin: bool) -> Vec<(Rect, Cap)> {
     let m = &t.m;
     let w = m.w as f32;
     let kb_w = w.min(m.dp(680.0));
@@ -3329,7 +3332,7 @@ pub fn keyboard(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang, top: f32, layer: 
     let space_x = left + side_w + gx + kw + gx;
     let space_w = kb_x + kb_w - pad - enter_w - gx - kw - gx - space_x;
     keys.push((Rect::new(left, row_top(3), side_w, kh), switch));
-    keys.push((Rect::new(left + side_w + gx, row_top(3), kw, kh), Cap::Char(',')));
+    keys.push((Rect::new(left + side_w + gx, row_top(3), kw, kh), Cap::Ime));
     keys.push((Rect::new(space_x, row_top(3), space_w, kh), Cap::Space));
     keys.push((Rect::new(space_x + space_w + gx, row_top(3), kw, kh), Cap::Char('.')));
     keys.push((Rect::new(kb_x + kb_w - pad - enter_w, row_top(3), enter_w, kh), Cap::Enter));
@@ -3341,6 +3344,7 @@ pub fn keyboard(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang, top: f32, layer: 
         let base = match cap {
             Cap::Enter => t.pal.accent,
             Cap::Shift if layer == Layer::Shifted => key,
+            Cap::Ime if pinyin => key,
             _ if plain => key,
             _ => side,
         };
@@ -3360,6 +3364,7 @@ pub fn keyboard(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang, top: f32, layer: 
             Cap::Show(Layer::Digits) => c.text_center(&f.heading, "123", cx, cy, m.sub_px, ink),
             Cap::Show(Layer::Symbols) => c.text_center(&f.heading, "#+=", cx, cy, m.sub_px, ink),
             Cap::Show(_) => c.text_center(&f.heading, "abc", cx, cy, m.sub_px, ink),
+            Cap::Ime => c.text_center(&f.heading, if pinyin { "EN" } else { "中" }, cx, cy, m.sub_px, ink),
             Cap::Shift => {
                 // An upward arrow, solid while the next letter is a capital.
                 let s = m.dp(9.0);
@@ -3983,8 +3988,8 @@ mod tests {
         let enter = |keys: &[(Rect, Cap)]| keys.iter().find(|(_, cap)| *cap == Cap::Enter).unwrap().0;
         let space = |keys: &[(Rect, Cap)]| keys.iter().find(|(_, cap)| *cap == Cap::Space).unwrap().0;
         let top = 2608.0 - keyboard_height(&t);
-        let plain = keyboard(&mut c, &t, &f, Lang::En, top, Layer::Letters, &[], "Join");
-        let wide = keyboard(&mut c, &t, &f, Lang::Ru, top, Layer::Letters, &[], "Расшифровка");
+        let plain = keyboard(&mut c, &t, &f, Lang::En, top, Layer::Letters, &[], "Join", false);
+        let wide = keyboard(&mut c, &t, &f, Lang::Ru, top, Layer::Letters, &[], "Расшифровка", false);
         assert!(enter(&wide).w > enter(&plain).w && space(&wide).w < space(&plain).w);
         assert_eq!(enter(&wide).x + enter(&wide).w, enter(&plain).x + enter(&plain).w, "from the same right end");
         assert!(space(&wide).w > enter(&wide).w, "and the space bar stays the widest key");
@@ -4023,7 +4028,7 @@ mod tests {
             let enters =
                 [texts::page::DECRYPT, texts::wlan::CONNECT, texts::common::DONE, texts::search::SEARCH, texts::keyboard::ENTER, texts::keyboard::NEW_LINE];
             for enter in enters {
-                keyboard(&mut c, &t, &f, l, 1000.0, Layer::Letters, &[], l.pick(enter));
+                keyboard(&mut c, &t, &f, l, 1000.0, Layer::Letters, &[], l.pick(enter), false);
             }
             keypad(&mut c, &t, &f, l, 1000.0, &[]);
             let slides: Vec<&str> = file["confirm"].as_table().unwrap().values().map(|text| text.as_str().unwrap()).collect();

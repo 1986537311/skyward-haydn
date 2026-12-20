@@ -1046,6 +1046,7 @@ mod tests {
             Screen::Backup,
             Screen::Restore,
             Screen::HybridImages,
+            Screen::Browser,
             Screen::Advanced,
             Screen::Settings,
             Screen::Reboot,
