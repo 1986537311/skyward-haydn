@@ -382,6 +382,23 @@ pub fn is_skyward<R: Read + Seek>(file: &mut R) -> Result<bool> {
     Ok(device_config(file)?.is_some())
 }
 
+/// Whether a boot image's ramdisk carries Magisk's own init, which its
+/// patch left as the ramdisk's init with the original under `.backup`.
+pub fn has_magisk<R: Read + Seek>(file: &mut R) -> Result<bool> {
+    let mut head = Vec::with_capacity(4096);
+    file.take(4096).read_to_end(&mut head).context("read the image's first bytes")?;
+    if !head.starts_with(BOOT_MAGIC) {
+        return Ok(false);
+    }
+    let header = Header::parse(&mut Cursor::new(&head)).context("read the boot image header")?;
+    if header.ramdisk_size() == 0 {
+        return Ok(false);
+    }
+    file.seek(SeekFrom::Start(header.ramdisk_position() as u64)).context("seek to the ramdisk")?;
+    let ramdisk = BufReader::new(file.take(u64::from(header.ramdisk_size())));
+    holds(ramdisk, |name| name.starts_with(".backup") || name.contains("magiskinit")).context("read the ramdisk")
+}
+
 /// The device configuration a Skyward recovery carries in its ramdisk;
 /// none when `file` is no Skyward recovery.
 pub fn device_config<R: Read + Seek>(file: &mut R) -> Result<Option<Vec<u8>>> {

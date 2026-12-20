@@ -905,14 +905,21 @@ fn flash_image(ctx: &mut Context, image: &Image, file_name: Option<&str>) -> Res
     // away, so it goes back, and the chosen root framework is patched back
     // over it.
     let holds_recovery = partition == image::recovery_partition(dir);
+    // The image written already carried Magisk, which the reflash takes
+    // away; it goes back over Skyward even where the screen chose none.
+    let flashed_magisk = holds_recovery && {
+        let mut probe = File::open(fuse::PACKAGE).context("open the package")?;
+        image::has_magisk(&mut probe).unwrap_or(false)
+    };
     if holds_recovery
         && let Some(kept) = &kept
     {
         let next = slots.first().copied().unwrap_or_else(|| slot.other());
         reflash(ctx, kept, Ok(next));
     }
+    let branch = ctx.options.magisk.or(flashed_magisk.then_some(MagiskBranch::Magisk));
     if holds_recovery
-        && let Some(branch) = ctx.options.magisk
+        && let Some(branch) = branch
         && let Some(next) = slots.first().copied().or(Some(slot.other()))
     {
         patch_magisk(ctx, branch, next);

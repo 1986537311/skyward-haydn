@@ -346,7 +346,6 @@ pub fn home_with_active(cx: &Ctx, active: Option<Screen>) -> Frame {
         Screen::Backup,
         Screen::Restore,
         Screen::HybridImages,
-        Screen::Browser,
     ];
     let tools_active = active.and_then(|a| tool_screens.iter().position(|&s| s == a));
     let tools = widgets::list_active(&mut c, &compact, f, y, &[
@@ -358,7 +357,6 @@ pub fn home_with_active(cx: &Ctx, active: Option<Screen>) -> Frame {
         Row::new(l.pick(texts::page::BACKUP)).icon(BLUE, Icon::Backup),
         Row::new(l.pick(texts::page::RESTORE)).icon(PURPLE, Icon::Restore),
         Row::new(l.pick(texts::page::HYBRID_IMAGES)).icon(BLUE, Icon::Layers),
-        Row::new(l.pick(texts::page::BROWSER)).icon(BLUE, Icon::Globe),
     ], tools_active);
     out.extend(hits(&tools.rows, &tool_screens.map(Action::Open)));
     y = tools.bottom + t.m.card_gap;
