@@ -1074,13 +1074,21 @@ fn owner_avatar() -> Option<Vec<u8>> {
         .find_map(|path| read(&path))
 }
 
-/// The owner's name: the nickname the installed system's account keeps of
-/// its first user, read from its user record. None where there is none, or
-/// the record cannot be read.
+/// The owner's name: the nickname the installed system's Xiaomi account
+/// keeps of its user, read from the account's own record. None where there
+/// is none, or the record cannot be read.
 fn owner_name() -> Option<String> {
-    let xml = fs::read_to_string("/data/system/users/0.xml").ok()?;
-    let name = xml.split("<name>").nth(1)?.split("</name>").next()?.trim().to_string();
-    (!name.is_empty()).then_some(name)
+    let db = rusqlite::Connection::open_with_flags("/data/system_ce/0/accounts_ce.db", rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+    // The account's name and its nickname, by the row the account keeps
+    // them under.
+    for key in ["acc_user_name", "acc_nick_name"] {
+        let asked = format!("SELECT value FROM extras WHERE key = '{key}' AND accounts_id = (SELECT _id FROM accounts WHERE type = 'com.xiaomi' LIMIT 1) LIMIT 1");
+        let value = db.prepare(&asked).ok()?.query_row((), |row| row.get::<_, Option<String>>(0)).ok().flatten();
+        if let Some(name) = value.filter(|n| !n.trim().is_empty()) {
+            return Some(name);
+        }
+    }
+    None
 }
 
 /// Show what the data partition still keeps closed: the first user whose
