@@ -109,17 +109,16 @@ fn magisk(boot: &Path, _branch: MagiskBranch) -> Result<()> {
     let apk = Path::new(TOOLS).join("Magisk.apk");
     let file = std::fs::File::open(&apk).with_context(|| format!("open {}", apk.display()))?;
     let mut zip = zip::ZipArchive::new(file).with_context(|| format!("read {}", apk.display()))?;
-    // The binaries boot_patch runs, the stub app it embeds, and the two
-    // scripts, taken from the APK's own folders.
+    // The binaries boot_patch runs, the daemon it embeds, and the two
+    // scripts, taken from the APK's own folders. The init-ld beside it is
+    // the 32-bit init the patch ships for the kernel's loader.
     for (inside, out) in [
         ("lib/arm64-v8a/libmagiskboot.so", "magiskboot"),
         ("lib/arm64-v8a/libmagiskinit.so", "magiskinit"),
-        ("lib/arm64-v8a/libmagiskinit.so", "magisk"),
-        ("lib/arm64-v8a/libmagisk64.so", "magisk64"),
-        ("lib/armeabi-v7a/libmagisk32.so", "magisk32"),
+        ("lib/arm64-v8a/libmagisk.so", "magisk"),
+        ("lib/armeabi-v7a/libmagiskinit.so", "init-ld"),
         ("lib/arm64-v8a/libmagiskpolicy.so", "magiskpolicy"),
         ("lib/arm64-v8a/libbusybox.so", "busybox"),
-        ("assets/stub.apk", "stub.apk"),
         ("assets/boot_patch.sh", "boot_patch.sh"),
         ("assets/util_functions.sh", "util_functions.sh"),
     ] {
