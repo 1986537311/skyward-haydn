@@ -3446,31 +3446,32 @@ pub struct HomeStatus<'a> {
 pub fn home_status(c: &mut Canvas, t: &Theme, f: &Fonts, top: f32, s: &HomeStatus) -> f32 {
     let m = &t.m;
     let (x, w) = (m.margin, m.w as f32 - m.margin * 2.0);
-    let h = m.dp(100.0);
+    let h = m.dp(118.0);
     c.fill_round_rect(x, top, w, h, m.card_radius, t.pal.card);
     let pad = m.dp(16.0);
     let right = x + w - pad;
     let inner = w - pad * 2.0;
-    let title_px = m.dp(18.5);
-    let vpx = m.dp(12.0);
+    let title_px = m.dp(20.5);
+    let vpx = m.dp(12.3);
     let vw = c.text_width(&f.body, s.version, vpx);
     c.text_top(&f.heading, s.title, x + pad, top + m.dp(15.0), title_px, t.pal.text, Some(inner - vw - m.dp(8.0)));
     c.text_top(&f.body, s.version, right - vw, top + m.dp(21.0), vpx, t.pal.subtitle, None);
-    c.text_top(&f.body, s.sub, x + pad, top + m.dp(40.0), m.dp(13.0), t.pal.subtitle, Some(inner));
+    c.text_top(&f.body, s.sub, x + pad, top + m.dp(43.0), m.dp(14.2), t.pal.subtitle, Some(inner));
     if let Some((battery, ink)) = s.battery {
-        c.text_top(&f.body, battery, x + pad, top + m.dp(60.5), m.dp(13.5), ink, Some(inner - m.dp(60.0)));
+        icons::glyph(c, Icon::Battery, x + pad + m.dp(8.0), top + m.dp(72.0), m.dp(16.0), ink);
+        c.text_top(&f.body, battery, x + pad + m.dp(21.0), top + m.dp(65.0), m.dp(14.2), ink, Some(inner - m.dp(80.0)));
     }
     if let Some(temp) = s.temperature {
-        let tw = c.text_width(&f.body, temp, m.dp(13.5));
-        c.text_top(&f.body, temp, right - tw, top + m.dp(60.5), m.dp(13.5), t.pal.subtitle, None);
+        let tw = c.text_width(&f.body, temp, m.dp(14.2));
+        c.text_top(&f.body, temp, right - tw, top + m.dp(65.0), m.dp(14.2), t.pal.subtitle, None);
     }
-    c.text_top(&f.body, s.storage, x + pad, top + m.dp(78.0), m.dp(12.5), t.pal.subtitle, Some(m.dp(90.0)));
+    c.text_top(&f.body, s.storage, x + pad, top + m.dp(87.0), m.dp(13.2), t.pal.subtitle, Some(m.dp(90.0)));
     if let Some(v) = s.storage_value {
-        let sw = c.text_width(&f.body, v, m.dp(12.5));
-        c.text_top(&f.body, v, right - sw, top + m.dp(78.0), m.dp(12.5), t.pal.subtitle, None);
+        let sw = c.text_width(&f.body, v, m.dp(13.2));
+        c.text_top(&f.body, v, right - sw, top + m.dp(87.0), m.dp(13.2), t.pal.subtitle, None);
     }
     if let Some(share) = s.share {
-        let (bx, bw, bh, by) = (x + pad, inner, m.dp(5.0), top + m.dp(90.5));
+        let (bx, bw, bh, by) = (x + pad, inner, m.dp(6.5), top + m.dp(104.5));
         c.fill_round_rect(bx, by, bw, bh, bh / 2.0, t.pal.track);
         c.fill_round_rect(bx, by, (bw * share.clamp(0.0, 1.0)).max(bh), bh, bh / 2.0, t.pal.accent);
     }
@@ -3482,12 +3483,12 @@ pub fn home_status(c: &mut Canvas, t: &Theme, f: &Fonts, top: f32, s: &HomeStatu
 /// colour over a tint of it.
 pub fn home_chips(c: &mut Canvas, t: &Theme, f: &Fonts, top: f32, labels: &[&str]) -> Block {
     let m = &t.m;
-    let (h, gap, px) = (m.dp(30.0), m.dp(8.0), m.dp(13.0));
+    let (h, gap, px) = (m.dp(31.0), m.dp(9.0), m.dp(13.6));
     let tint = t.pal.accent.with_alpha(46);
     let mut x = m.margin;
     let mut rects = Vec::new();
     for label in labels {
-        let w = c.text_width(&f.body, label, px) + m.dp(24.0);
+        let w = c.text_width(&f.body, label, px) + m.dp(26.0);
         c.fill_round_rect(x, top, w, h, h / 2.0, tint);
         c.text_center_in(&f.body, label, x + w / 2.0, top + h / 2.0, px, t.pal.accent, w - m.dp(8.0));
         rects.push(Rect::new(x, top, w, h));
@@ -3517,19 +3518,19 @@ pub struct HomeTile<'a> {
 /// The home page's big tiles, two to a row.
 pub fn home_tiles(c: &mut Canvas, t: &Theme, f: &Fonts, top: f32, tiles: &[HomeTile]) -> Block {
     let m = &t.m;
-    let gap = m.dp(10.0);
+    let gap = m.dp(12.0);
     let w = ((m.w as f32 - m.margin * 2.0 - gap) / 2.0).floor();
-    let h = m.dp(80.0);
+    let h = m.dp(98.0);
     let mut rects = Vec::new();
     for (k, tile) in tiles.iter().enumerate() {
         let (x, y) = (m.margin + (k % 2) as f32 * (w + gap), top + (k / 2) as f32 * (h + gap));
         c.fill_round_rect(x, y, w, h, m.card_radius, tile.fill.unwrap_or(t.pal.card));
-        let side = m.dp(34.0);
-        let (ix, iy) = (x + m.dp(13.0), y + m.dp(13.0));
+        let side = m.dp(38.0);
+        let (ix, iy) = (x + m.dp(15.0), y + m.dp(15.0));
         c.fill_round_rect(ix, iy, side, side, m.dp(10.0), tile.mark);
         icons::glyph(c, tile.icon, ix + side / 2.0, iy + side / 2.0, side * 0.92, tile.ink);
-        c.text_top(&f.heading, tile.label, x + m.dp(13.0), y + m.dp(49.0), m.dp(16.5), tile.label_ink.unwrap_or(t.pal.text), Some(w - m.dp(22.0)));
-        c.text_top(&f.body, tile.note, x + m.dp(13.0), y + m.dp(66.5), m.dp(11.5), tile.note_ink.unwrap_or(t.pal.subtitle), Some(w - m.dp(22.0)));
+        c.text_top(&f.heading, tile.label, x + m.dp(15.0), y + m.dp(60.0), m.dp(17.5), tile.label_ink.unwrap_or(t.pal.text), Some(w - m.dp(26.0)));
+        c.text_top(&f.body, tile.note, x + m.dp(15.0), y + m.dp(81.0), m.dp(12.0), tile.note_ink.unwrap_or(t.pal.subtitle), Some(w - m.dp(26.0)));
         rects.push(Rect::new(x, y, w, h));
     }
     let rows = (tiles.len() as f32 / 2.0).ceil();
@@ -3543,7 +3544,7 @@ pub fn theme_cards(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang, top: f32, chos
     let m = &t.m;
     let gap = m.dp(8.0);
     let w = ((m.w as f32 - m.margin * 2.0 - gap) / 2.0).floor();
-    let h = m.dp(150.0);
+    let h = m.dp(168.0);
     let mut rects = Vec::new();
     for (k, preset) in Preset::ALL.iter().enumerate() {
         let (x, y) = (m.margin + (k % 2) as f32 * (w + gap), top + (k / 2) as f32 * (h + gap));
@@ -3554,7 +3555,7 @@ pub fn theme_cards(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang, top: f32, chos
         }
         // The small page: a card of the preset's own, its bars and a switch
         // in the accent colour.
-        let (px, py, pw, ph) = (x + m.dp(10.0), y + m.dp(10.0), w - m.dp(20.0), h - m.dp(60.0));
+        let (px, py, pw, ph) = (x + m.dp(10.0), y + m.dp(10.0), w - m.dp(20.0), h - m.dp(72.0));
         c.fill_round_rect(px, py, pw, ph, m.dp(14.0), pal.card);
         c.fill_round_rect(px + m.dp(10.0), py + m.dp(12.0), pw * 0.46, m.dp(6.0), m.dp(3.0), mix(pal.card, pal.text, 0.72));
         c.fill_round_rect(px + m.dp(10.0), py + m.dp(24.0), pw * 0.64, m.dp(4.0), m.dp(2.0), mix(pal.card, pal.subtitle, 0.8));
@@ -3562,8 +3563,8 @@ pub fn theme_cards(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang, top: f32, chos
         let (sx, sy) = (px + pw - sw - m.dp(10.0), py + ph - sh - m.dp(10.0));
         c.fill_round_rect(sx, sy, sw, sh, sh / 2.0, pal.accent);
         c.fill_circle(sx + sw - sh / 2.0, sy + sh / 2.0, sh / 2.0 - m.dp(2.0), Rgba::rgb(255, 255, 255));
-        c.text_top(&f.heading, l.pick(preset.name()), x + m.dp(14.0), y + m.dp(102.0), m.dp(16.0), pal.text, Some(w - m.dp(26.0)));
-        c.text_top(&f.body, l.pick(preset.note()), x + m.dp(14.0), y + m.dp(126.0), m.dp(11.5), pal.subtitle, Some(w - m.dp(26.0)));
+        c.text_top(&f.heading, l.pick(preset.name()), x + m.dp(14.0), y + m.dp(112.0), m.dp(17.5), pal.text, Some(w - m.dp(26.0)));
+        c.text_top(&f.body, l.pick(preset.note()), x + m.dp(14.0), y + m.dp(140.0), m.dp(12.5), pal.subtitle, Some(w - m.dp(26.0)));
         rects.push(Rect::new(x, y, w, h));
     }
     Block { bottom: top + 2.0 * h + gap, rows: rects }
@@ -3574,10 +3575,10 @@ pub fn theme_cards(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang, top: f32, chos
 pub fn accent_dots(c: &mut Canvas, t: &Theme, f: &Fonts, top: f32, chosen: Option<usize>) -> Block {
     let m = &t.m;
     let (x, w) = (m.margin, m.w as f32 - m.margin * 2.0);
-    let h = m.dp(58.0);
+    let h = m.dp(64.0);
     c.fill_round_rect(x, top, w, h, m.card_radius, t.pal.card);
     let step = (w - m.dp(24.0)) / ACCENTS.len() as f32;
-    let r = (step * 0.34).min(m.dp(16.0));
+    let r = (step * 0.34).min(m.dp(17.0));
     let mut rects = Vec::new();
     for (k, ink) in ACCENTS.iter().enumerate() {
         let cx = x + m.dp(12.0) + step * (k as f32 + 0.5);

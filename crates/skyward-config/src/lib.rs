@@ -1082,7 +1082,7 @@ mod tests {
         assert_eq!(cfg.device.model, "Redmi K40 Pro");
         assert_eq!((cfg.display.width, cfg.display.height, cfg.display.density), (1080, 2400, 440));
         assert_eq!(cfg.display.backlight_max, Some(2047), "the panel's normal maximum, its device tree giving none");
-        assert_eq!(cfg.modules.load, ["focaltech_touch", "xiaomi_touch"]);
+        assert_eq!(cfg.modules.load, ["focaltech_touch", "xiaomi_touch", "qti_battery_charger_main"]);
         assert!(cfg.partitions.mounted.is_empty(), "the recovery table does not mount persist");
         let wlan = cfg.wlan.expect("the K40 Pro's WLAN is described");
         assert_eq!(wlan.early_modules, ["cnss2"], "the platform driver is in before the firmware is said to be ready");
