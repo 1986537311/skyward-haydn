@@ -725,7 +725,7 @@ mod tests {
         let t = Theme::light(W, H, PPD);
         let mut app = App::new(Screen::Home, W, H, PPD);
         let mut c = Canvas::new(W, H);
-        let row = app.frame(&f, &i).hits.iter().find(|h| h.action == Action::Open(Screen::Backup)).expect("on the home page").rect;
+        let row = app.frame(&f, &i).hits.iter().find(|h| h.action == Action::Open(Screen::Wipe)).expect("on the home page").rect;
         // The card between the row's words and its arrow.
         let (x, y) = (W as f32 * 0.6, row.y + row.h / 2.0);
         app.compose(&mut c, &f, &i, "12:00", 0);
@@ -761,7 +761,7 @@ mod tests {
         let (f, i) = (fonts(), info());
         let t = Theme::light(W, H, PPD);
         let mut app = App::new(Screen::Home, W, H, PPD);
-        let row = app.frame(&f, &i).hits.iter().find(|h| h.action == Action::Open(Screen::Backup)).expect("on the home page").rect;
+        let row = app.frame(&f, &i).hits.iter().find(|h| h.action == Action::Open(Screen::Wipe)).expect("on the home page").rect;
         let (x, y) = (W as f32 * 0.6, row.y + row.h / 2.0);
         app.touch(Touch::Down(0, x, y), &f, 1000);
         app.touch(Touch::Move(0, x, y + t.m.dp(30.0)), &f, 1050);

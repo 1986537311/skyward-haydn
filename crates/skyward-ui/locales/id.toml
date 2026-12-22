@@ -631,6 +631,13 @@ how = "Enter a web address and tap Go."
 
 
 [home]
+
+storage = "Penyimpanan"
+root_none = "Belum terpasang"
+install_note = "Tulis zip"
+backup_note = "Partisi dan data"
+restore_note = "Pulihkan dari cadangan"
+reboot_note = "Sistem / recovery"
 tap_to_see_why = "Ketuk untuk lihat sebabnya"
 no_second_system = "Tidak ada sistem kedua"
 

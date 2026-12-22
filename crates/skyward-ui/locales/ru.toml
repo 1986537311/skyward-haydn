@@ -646,6 +646,13 @@ how = "Enter a web address and tap Go."
 
 
 [home]
+
+storage = "Память"
+root_none = "Не установлено"
+install_note = "Прошить zip"
+backup_note = "Разделы и данные"
+restore_note = "Восстановить из копии"
+reboot_note = "Система / recovery"
 tap_to_see_why = "Нажмите, чтобы узнать причину"
 no_second_system = "Второй системы нет"
 

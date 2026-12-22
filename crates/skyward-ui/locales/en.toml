@@ -723,6 +723,13 @@ how = "Enter a web address and tap Go."
 
 
 [home]
+
+storage = "Storage"
+root_none = "Not installed"
+install_note = "Flash a zip"
+backup_note = "Partitions and data"
+restore_note = "Restore from a backup"
+reboot_note = "System / recovery"
 # Under the word that the second system did not start.
 tap_to_see_why = "Tap to see why"
 no_second_system = "No second system"

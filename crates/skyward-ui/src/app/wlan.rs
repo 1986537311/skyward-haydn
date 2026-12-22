@@ -184,7 +184,7 @@ mod tests {
         assert!(!entry(&mut home), "the reference home has no WLAN row");
         home.state.wlan = Some(Wlan::default());
         home.refresh();
-        assert!(!entry(&mut home), "even with the recovery bringing WLAN up, Home leaves it to the control centre and the options");
+        assert!(entry(&mut home), "the home page shows the WLAN row once the recovery brings WLAN up");
         let mut app = App::new(Screen::Settings, W, H, PPD);
         assert!(!entry(&mut app), "a phone whose WLAN is not brought up has no WLAN");
         app.state.wlan = Some(Wlan::default());

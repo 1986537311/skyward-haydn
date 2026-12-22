@@ -631,6 +631,13 @@ how = "輸入網址，點「前往」開啟。"
 
 
 [home]
+
+storage = "儲存空間"
+root_none = "未安裝"
+install_note = "刷入 zip 包"
+backup_note = "分區與資料"
+restore_note = "從備份還原"
+reboot_note = "系統 / recovery"
 tap_to_see_why = "點按查看原因"
 no_second_system = "未安裝第二系統"
 

@@ -636,6 +636,13 @@ how = "Enter a web address and tap Go."
 
 
 [home]
+
+storage = "Depolama"
+root_none = "Kurulu değil"
+install_note = "Zip yaz"
+backup_note = "Bölümler ve veriler"
+restore_note = "Yedekten geri yükle"
+reboot_note = "Sistem / recovery"
 tap_to_see_why = "Nedenini görmek için dokunun"
 no_second_system = "İkinci sistem yok"
 

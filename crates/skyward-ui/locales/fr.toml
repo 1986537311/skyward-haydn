@@ -641,6 +641,13 @@ how = "Enter a web address and tap Go."
 
 
 [home]
+
+storage = "Stockage"
+root_none = "Non installé"
+install_note = "Flasher un zip"
+backup_note = "Partitions et données"
+restore_note = "Restaurer une sauvegarde"
+reboot_note = "Système / recovery"
 tap_to_see_why = "Appuyez pour voir pourquoi"
 no_second_system = "Aucun second système"
 

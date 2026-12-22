@@ -673,23 +673,25 @@ mod tests {
     #[test]
     fn every_unfinished_entry_now_opens_its_page() {
         let (f, i) = (fonts(), DeviceInfo { slot: Some(Slot::B), ..info() });
-        let routes: [(Screen, Screen); 28] = [
+        let routes: [(Screen, Screen); 30] = [
             (Screen::Home, Screen::About),
+            (Screen::Home, Screen::Slot),
             (Screen::Home, Screen::Decrypt),
-            (Screen::Home, Screen::Files),
             (Screen::Home, Screen::Modules),
-            (Screen::Home, Screen::Apps),
             (Screen::Home, Screen::Install),
             (Screen::Home, Screen::Backup),
             (Screen::Home, Screen::Restore),
-            (Screen::Home, Screen::HybridImages),
+            (Screen::Home, Screen::Reboot),
+            (Screen::Home, Screen::Mount),
             (Screen::Home, Screen::Advanced),
             (Screen::Home, Screen::Settings),
-            (Screen::Home, Screen::Reboot),
             (Screen::Home, Screen::Wipe),
             (Screen::Advanced, Screen::Search),
             (Screen::Advanced, Screen::Files),
             (Screen::Advanced, Screen::Terminal),
+            (Screen::Advanced, Screen::Modules),
+            (Screen::Advanced, Screen::Apps),
+            (Screen::Advanced, Screen::HybridImages),
             (Screen::Advanced, Screen::Relabel),
             (Screen::Advanced, Screen::Filesystems),
             (Screen::Advanced, Screen::Mount),

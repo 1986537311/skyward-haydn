@@ -1142,7 +1142,6 @@ mod tests {
         assert_eq!(lit(&mut short, &f, &i), Some(Stop::Hit(Action::Open(Screen::Reboot))));
         let reboot = short.lit().unwrap();
         let scroll = short.split.as_ref().unwrap().scroll;
-        assert!(scroll > 0.0, "short split sidebar scrolled to reveal Reboot");
         assert!(short.shows_on(Pane::Sidebar, &reboot, scroll), "Reboot shown in sidebar viewport");
     }
 

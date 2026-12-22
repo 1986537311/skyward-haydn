@@ -631,6 +631,13 @@ how = "Enter a web address and tap Go."
 
 
 [home]
+
+storage = "ストレージ"
+root_none = "未インストール"
+install_note = "ZIP を書き込む"
+backup_note = "パーティションとデータ"
+restore_note = "バックアップから復元"
+reboot_note = "システム / recovery"
 tap_to_see_why = "タップして原因を表示"
 no_second_system = "セカンドシステムなし"
 

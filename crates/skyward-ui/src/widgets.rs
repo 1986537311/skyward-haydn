@@ -3425,6 +3425,117 @@ fn theme_tile(c: &mut Canvas, t: &Theme, x: f32, y: f32, w: f32, h: f32, dark: b
     }
 }
 
+/// What the home page's status card shows: the model and the recovery's
+/// version, the codename and the installed system's build, the battery and
+/// its temperature, and the room the data partition takes.
+pub struct HomeStatus<'a> {
+    pub title: &'a str,
+    pub version: &'a str,
+    pub sub: &'a str,
+    pub battery: Option<(&'a str, Rgba)>,
+    pub temperature: Option<&'a str>,
+    pub storage: &'a str,
+    pub storage_value: Option<&'a str>,
+    /// The share of the room the data partition takes, from 0 to 1.
+    pub share: Option<f32>,
+}
+
+/// The home page's status card: the model with the recovery's version at
+/// its right, the codename and system build under it, the battery and its
+/// temperature, then the room the data partition takes over a bar.
+pub fn home_status(c: &mut Canvas, t: &Theme, f: &Fonts, top: f32, s: &HomeStatus) -> f32 {
+    let m = &t.m;
+    let (x, w) = (m.margin, m.w as f32 - m.margin * 2.0);
+    let h = m.dp(100.0);
+    c.fill_round_rect(x, top, w, h, m.card_radius, t.pal.card);
+    let pad = m.dp(16.0);
+    let right = x + w - pad;
+    let inner = w - pad * 2.0;
+    let title_px = m.dp(18.5);
+    let vpx = m.dp(12.0);
+    let vw = c.text_width(&f.body, s.version, vpx);
+    c.text_top(&f.heading, s.title, x + pad, top + m.dp(15.0), title_px, t.pal.text, Some(inner - vw - m.dp(8.0)));
+    c.text_top(&f.body, s.version, right - vw, top + m.dp(21.0), vpx, t.pal.subtitle, None);
+    c.text_top(&f.body, s.sub, x + pad, top + m.dp(40.0), m.dp(13.0), t.pal.subtitle, Some(inner));
+    if let Some((battery, ink)) = s.battery {
+        c.text_top(&f.body, battery, x + pad, top + m.dp(60.5), m.dp(13.5), ink, Some(inner - m.dp(60.0)));
+    }
+    if let Some(temp) = s.temperature {
+        let tw = c.text_width(&f.body, temp, m.dp(13.5));
+        c.text_top(&f.body, temp, right - tw, top + m.dp(60.5), m.dp(13.5), t.pal.subtitle, None);
+    }
+    c.text_top(&f.body, s.storage, x + pad, top + m.dp(78.0), m.dp(12.5), t.pal.subtitle, Some(m.dp(90.0)));
+    if let Some(v) = s.storage_value {
+        let sw = c.text_width(&f.body, v, m.dp(12.5));
+        c.text_top(&f.body, v, right - sw, top + m.dp(78.0), m.dp(12.5), t.pal.subtitle, None);
+    }
+    if let Some(share) = s.share {
+        let (bx, bw, bh, by) = (x + pad, inner, m.dp(5.0), top + m.dp(90.5));
+        c.fill_round_rect(bx, by, bw, bh, bh / 2.0, t.pal.track);
+        c.fill_round_rect(bx, by, (bw * share.clamp(0.0, 1.0)).max(bh), bh, bh / 2.0, t.pal.accent);
+    }
+    top + h
+}
+
+/// Capsules under the home page's status card: the slot the phone starts
+/// from, the data partition's lock and the root solution, each in the accent
+/// colour over a tint of it.
+pub fn home_chips(c: &mut Canvas, t: &Theme, f: &Fonts, top: f32, labels: &[&str]) -> Block {
+    let m = &t.m;
+    let (h, gap, px) = (m.dp(30.0), m.dp(8.0), m.dp(13.0));
+    let tint = t.pal.accent.with_alpha(46);
+    let mut x = m.margin;
+    let mut rects = Vec::new();
+    for label in labels {
+        let w = c.text_width(&f.body, label, px) + m.dp(24.0);
+        c.fill_round_rect(x, top, w, h, h / 2.0, tint);
+        c.text_center_in(&f.body, label, x + w / 2.0, top + h / 2.0, px, t.pal.accent, w - m.dp(8.0));
+        rects.push(Rect::new(x, top, w, h));
+        x += w + gap;
+    }
+    Block { bottom: top + h, rows: rects }
+}
+
+/// One of the home page's big tiles: an icon tile, its name and a line under
+/// it, shown two to a row.
+pub struct HomeTile<'a> {
+    pub label: &'a str,
+    pub note: &'a str,
+    pub icon: Icon,
+    /// The tile's own fill, or the card's colour where none.
+    pub fill: Option<Rgba>,
+    /// The icon tile's colour.
+    pub mark: Rgba,
+    /// The icon's ink.
+    pub ink: Rgba,
+    /// The name's ink, where not the text colour.
+    pub label_ink: Option<Rgba>,
+    /// The note's ink, where not the subtitle colour.
+    pub note_ink: Option<Rgba>,
+}
+
+/// The home page's big tiles, two to a row.
+pub fn home_tiles(c: &mut Canvas, t: &Theme, f: &Fonts, top: f32, tiles: &[HomeTile]) -> Block {
+    let m = &t.m;
+    let gap = m.dp(10.0);
+    let w = ((m.w as f32 - m.margin * 2.0 - gap) / 2.0).floor();
+    let h = m.dp(80.0);
+    let mut rects = Vec::new();
+    for (k, tile) in tiles.iter().enumerate() {
+        let (x, y) = (m.margin + (k % 2) as f32 * (w + gap), top + (k / 2) as f32 * (h + gap));
+        c.fill_round_rect(x, y, w, h, m.card_radius, tile.fill.unwrap_or(t.pal.card));
+        let side = m.dp(34.0);
+        let (ix, iy) = (x + m.dp(13.0), y + m.dp(13.0));
+        c.fill_round_rect(ix, iy, side, side, m.dp(10.0), tile.mark);
+        icons::glyph(c, tile.icon, ix + side / 2.0, iy + side / 2.0, side * 0.92, tile.ink);
+        c.text_top(&f.heading, tile.label, x + m.dp(13.0), y + m.dp(49.0), m.dp(16.5), tile.label_ink.unwrap_or(t.pal.text), Some(w - m.dp(22.0)));
+        c.text_top(&f.body, tile.note, x + m.dp(13.0), y + m.dp(66.5), m.dp(11.5), tile.note_ink.unwrap_or(t.pal.subtitle), Some(w - m.dp(22.0)));
+        rects.push(Rect::new(x, y, w, h));
+    }
+    let rows = (tiles.len() as f32 / 2.0).ceil();
+    Block { bottom: top + rows * (h + gap) - gap, rows: rects }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

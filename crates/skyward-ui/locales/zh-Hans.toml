@@ -631,6 +631,13 @@ how = "输入网址，点「前往」打开。"
 
 
 [home]
+
+storage = "存储空间"
+root_none = "未安装"
+install_note = "刷入 zip 包"
+backup_note = "分区与数据"
+restore_note = "从备份还原"
+reboot_note = "系统 / recovery"
 tap_to_see_why = "点按查看原因"
 no_second_system = "未安装第二系统"
 

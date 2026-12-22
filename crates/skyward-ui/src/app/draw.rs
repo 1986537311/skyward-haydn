@@ -966,9 +966,13 @@ mod tests {
         let i = DeviceInfo { slot: Some(Slot::B), ..info() };
         let mut app = App::new(Screen::Home, W, H, PPD);
         let slots = |active| BootSlots { active, bootable: [true, true], successful: [true, true] };
+        let tile_top = |app: &mut App| {
+            app.frame(&f, &i).hits.iter().find(|h| h.action == Action::Open(Screen::Install)).expect("the install tile").rect.y
+        };
         app.set_boot_slots(Ok(slots(Slot::B)));
-        assert!(app.frame(&f, &i).hits.iter().all(|h| h.action != Action::Open(Screen::Slot)), "the slot it runs from starts next");
+        let plain = tile_top(&mut app);
         app.set_boot_slots(Ok(slots(Slot::A)));
+        assert!(tile_top(&mut app) > plain, "the restart notice adds a row under the status card");
         assert_eq!(tap(&mut app, &f, &i, Action::Open(Screen::Slot)), vec![Effect::ReadSlots]);
         assert_eq!(app.screen(), Screen::Slot);
         assert_eq!(fmt::next_boot(Lang::Hans, Slot::A, Slot::B), ("重启后从 A 槽位启动".into(), "当前运行的是 B 槽位".into()));
@@ -1026,36 +1030,35 @@ mod tests {
     }
 
     #[test]
-    fn the_reference_home_has_no_search_bar_and_all_its_rows_fit_the_phone() {
+    fn the_home_page_has_no_search_bar_and_all_its_rows_fit_the_phone() {
         let (f, i) = (fonts(), info());
         // A haydn panel: 1080 × 2400 at 3.0.
         let (w, h, ppd) = (1080, 2400, 3.0);
         let mut app = App::new(Screen::Home, w, h, ppd);
         let t = app.theme();
         let fr = app.frame(&f, &i);
-        assert!(fr.fold.is_none(), "the reference home has no folding search bar");
+        assert!(fr.fold.is_none(), "the home page has no folding search bar");
         assert!(!fr.hits.iter().any(|hit| hit.action == Action::Open(Screen::Search)), "nor a search row");
         let order: Vec<Action> = fr.hits.iter().map(|hit| hit.action).collect();
         let want: Vec<Action> = [
             Screen::About,
             Screen::Decrypt,
-            Screen::Files,
             Screen::Modules,
-            Screen::Apps,
             Screen::Install,
             Screen::Backup,
             Screen::Restore,
-            Screen::HybridImages,
+            Screen::Reboot,
+            Screen::Mount,
+            Screen::Decrypt,
             Screen::Advanced,
             Screen::Settings,
-            Screen::Reboot,
             Screen::Wipe,
         ]
         .map(Action::Open)
         .into();
-        assert_eq!(order, want, "the device card first, then the reference home's two groups");
+        assert_eq!(order, want, "the status card, the chips, the tiles, then the list");
         let card = fr.hits[0].rect;
-        assert_eq!(card.y, t.m.content_top, "the device card starts where the search bar stood");
+        assert_eq!(card.y, t.m.dp(52.0), "the status card opens the page under the status bar");
         let last = fr.hits.last().expect("the last row");
         assert!(last.rect.y + last.rect.h <= h as f32, "all of the rows fit the 1080 × 2400 screen: {}", last.rect.y + last.rect.h);
         // The search is the first row of the advanced tools.

@@ -200,15 +200,15 @@ mod tests {
     fn a_home_page_grown_by_an_update_notice_scrolls_down_to_its_last_row() {
         let f = fonts();
         let plain = info();
-        let mut app = App::new(Screen::Home, W, SNUG, PPD);
+        let mut app = App::new(Screen::Home, W, 1500, PPD);
         let fr = app.frame(&f, &plain);
         let wipe = fr.hits.iter().find(|h| h.action == Action::Open(Screen::Wipe)).expect("a wipe row").rect;
         assert!(wipe.y + wipe.h <= fr.canvas.h as f32, "without the notice the page is drawn down to its last row");
         let i = DeviceInfo { snapshot: SnapshotState::Snapshotted, ..info() };
-        let mut app = App::new(Screen::Home, W, SNUG, PPD);
+        let mut app = App::new(Screen::Home, W, 1500, PPD);
         let fr = app.frame(&f, &i);
         let wipe = fr.hits.iter().find(|h| h.action == Action::Open(Screen::Wipe)).expect("a wipe row").rect;
-        assert!(wipe.y + wipe.h > SNUG as f32, "the notice pushes the last row below the screen");
+        assert!(wipe.y + wipe.h > 1500 as f32, "the notice pushes the last row below the screen");
         assert!(wipe.y + wipe.h <= fr.canvas.h as f32, "the page is drawn down to it");
         app.touch(Touch::Down(0, 700.0, 2500.0), &f, 0);
         app.touch(Touch::Move(0, 700.0, 1700.0), &f, 0);
@@ -218,7 +218,7 @@ mod tests {
             app.tick(ms);
         }
         let (_, y) = spot(&mut app, &f, &i, Action::Open(Screen::Wipe));
-        assert!(y < SNUG as f32, "scrolled up into view");
+        assert!(y < 1500 as f32, "scrolled up into view");
         tap_at(&mut app, &f, &i, Action::Open(Screen::Wipe), 3000);
         assert_eq!(app.screen(), Screen::Wipe);
     }

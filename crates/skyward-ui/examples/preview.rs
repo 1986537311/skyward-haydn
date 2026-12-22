@@ -46,7 +46,7 @@ fn info() -> DeviceInfo {
         time_zone: Some("Asia/Shanghai".into()),
         security_patch: None,
         kernel: Some("5.4.274-qgki-gcc3ec22f5061".into()),
-        storage: None,
+        storage: Some(skyward_info::Storage { total: 128_000_000_000, free: Some(60_000_000_000) }),
         battery: Some(battery),
         slot: Some(Slot::B),
         snapshot: SnapshotState::None,

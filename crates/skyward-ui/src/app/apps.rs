@@ -188,7 +188,7 @@ mod tests {
 
     /// The apps page, the data partition open and its list read.
     fn page(f: &Fonts, i: &DeviceInfo) -> App {
-        let mut app = App::new(Screen::Home, W, H, PPD);
+        let mut app = App::new(Screen::Advanced, W, H, PPD);
         app.state.data = Data::Open;
         app.refresh();
         tap(&mut app, f, i, Action::Open(Screen::Apps));
@@ -205,9 +205,9 @@ mod tests {
     }
 
     #[test]
-    fn the_home_page_opens_the_apps_after_the_modules_and_asks_for_them() {
+    fn the_advanced_page_opens_the_apps_after_the_modules_and_asks_for_them() {
         let (f, i) = (fonts(), info());
-        let mut app = App::new(Screen::Home, W, H, PPD);
+        let mut app = App::new(Screen::Advanced, W, H, PPD);
         app.state.data = Data::Open;
         app.refresh();
         let fr = app.frame(&f, &i);
@@ -228,16 +228,16 @@ mod tests {
         let (f, i) = (fonts(), info());
         // Closed, the row opens the page that opens the partition, which
         // leads on to the apps once it has.
-        let mut app = App::new(Screen::Home, W, H, PPD);
+        let mut app = App::new(Screen::Advanced, W, H, PPD);
         assert_eq!(tap(&mut app, &f, &i, Action::Open(Screen::Apps)), vec![Effect::OpenData]);
         assert_eq!(app.screen(), Screen::Decrypt);
         assert_eq!(app.state.decrypt_after, Some(Screen::Apps));
         app.key(Key::Back, 0);
-        assert_eq!(app.screen(), Screen::Home);
+        assert_eq!(app.screen(), Screen::Advanced);
         assert_eq!(app.state.decrypt_after, None);
         // Half an open partition: user 0's own files are closed, so the row
         // asks for them.
-        let mut app = App::new(Screen::Home, W, H, PPD);
+        let mut app = App::new(Screen::Advanced, W, H, PPD);
         app.data_waiting(Some((0, Keys::Digits)));
         app.refresh();
         assert!(!app.state.apps_reachable());
@@ -272,7 +272,7 @@ mod tests {
     #[test]
     fn an_apps_own_name_is_its_row_title_and_detail_header_with_its_package_kept_as_a_fact() {
         let (f, i) = (fonts(), info());
-        let mut app = App::new(Screen::Home, W, H, PPD);
+        let mut app = App::new(Screen::Advanced, W, H, PPD);
         app.state.data = Data::Open;
         app.refresh();
         tap(&mut app, &f, &i, Action::Open(Screen::Apps));
@@ -407,7 +407,7 @@ mod tests {
     #[test]
     fn a_list_that_could_not_be_read_is_said_and_asked_for_again() {
         let (f, i) = (fonts(), info());
-        let mut app = App::new(Screen::Home, W, H, PPD);
+        let mut app = App::new(Screen::Advanced, W, H, PPD);
         app.state.data = Data::Open;
         app.refresh();
         tap(&mut app, &f, &i, Action::Open(Screen::Apps));
@@ -423,7 +423,7 @@ mod tests {
     #[test]
     fn hundreds_of_apps_are_laid_out_row_by_row_on_a_page_a_screen_tall() {
         let (f, i) = (fonts(), info());
-        let mut app = App::new(Screen::Home, W, H, PPD);
+        let mut app = App::new(Screen::Advanced, W, H, PPD);
         app.state.data = Data::Open;
         let mut apps: Vec<InstalledApp> = (0..250).map(|k| installed(&format!("com.example.app{k:03}"), 10298 + k as u32, false, 1000, 2000, 0)).collect();
         apps.push(installed("com.sys.app", 1000, true, 40, 50, 0));

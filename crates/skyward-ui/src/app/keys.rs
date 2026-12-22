@@ -494,15 +494,15 @@ mod tests {
     fn the_keys_reach_the_last_row_of_a_home_page_grown_by_an_update_notice() {
         let f = fonts();
         let i = DeviceInfo { snapshot: SnapshotState::Snapshotted, ..info() };
-        let mut app = App::new(Screen::Home, W, SNUG, PPD);
+        let mut app = App::new(Screen::Home, W, 1500, PPD);
         let (_, y) = spot(&mut app, &f, &i, Action::Open(Screen::Wipe));
-        assert!(y > SNUG as f32, "the compact home's last row falls below the screen once the notice it carries has grown the card");
+        assert!(y > 1500 as f32, "the compact home's last row falls below the screen once the notice it carries has grown the card");
         light_on(&mut app, &f, &i, Stop::Hit(Action::Open(Screen::Wipe)));
         for ms in (0..3000).step_by(8) {
             app.tick(ms);
         }
         let (_, y) = spot(&mut app, &f, &i, Action::Open(Screen::Wipe));
-        assert!(y < SNUG as f32, "the page scrolled the lit row into view");
+        assert!(y < 1500 as f32, "the page scrolled the lit row into view");
         press(&mut app, Key::Power, 3000);
         assert_eq!(app.screen(), Screen::Wipe);
     }
@@ -542,7 +542,7 @@ mod tests {
         press(&mut app, Key::VolumeDown, 0);
         assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Decrypt))));
         press(&mut app, Key::VolumeDown, 0);
-        assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Files))));
+        assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Modules))));
         press(&mut app, Key::VolumeUp, 0);
         assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Decrypt))));
         press(&mut app, Key::VolumeUp, 0);
@@ -640,7 +640,7 @@ mod tests {
         assert_eq!(app.state.confirm, 0.0);
         app.key(Key::Power, 6000);
         app.tick(6000 + SLIDE_MS);
-        app.touch(Touch::Down(0, W as f32 / 2.0, 200.0), &f, 6000 + SLIDE_MS);
+        app.touch(Touch::Down(0, 8.0, 600.0), &f, 6000 + SLIDE_MS);
         assert_eq!(app.state.confirm, 0.0, "a touch lets the knob go");
         assert!(app.key_up(Key::Power, 6000 + SLIDE_MS).is_empty(), "and the key comes up to nothing");
     }
@@ -860,12 +860,12 @@ mod tests {
         let mut c = Canvas::new(W, H);
         app.compose(&mut c, &f, &i, "12:00", 0);
         assert!(app.light(0.0).is_some(), "lit while the keys work the page");
-        app.touch(Touch::Down(0, W as f32 / 2.0, 200.0), &f, 0);
+        app.touch(Touch::Down(0, 8.0, 600.0), &f, 0);
         app.touch(Touch::Up(0), &f, 0);
         assert!(app.light(0.0).is_none(), "a touch puts the light out");
         press(&mut app, Key::VolumeDown, 0);
         assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::About))), "the keys come back where they were");
-        app.touch(Touch::Down(0, W as f32 / 2.0, 200.0), &f, 0);
+        app.touch(Touch::Down(0, 8.0, 600.0), &f, 0);
         app.touch(Touch::Up(0), &f, 0);
         press(&mut app, Key::Power, 0);
         assert!(!app.display_on(), "with the light out, power turns the panel off");
@@ -891,9 +891,9 @@ mod tests {
         app.tick(REPEAT_DELAY_MS);
         assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Decrypt))));
         app.tick(REPEAT_DELAY_MS + REPEAT_MS);
-        assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Files))));
+        assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Modules))));
         app.key_up(Key::VolumeDown, REPEAT_DELAY_MS + REPEAT_MS + 10);
         app.tick(REPEAT_DELAY_MS + REPEAT_MS * 5);
-        assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Files))), "let go, it stops");
+        assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Modules))), "let go, it stops");
     }
 }

@@ -636,6 +636,13 @@ how = "Enter a web address and tap Go."
 
 
 [home]
+
+storage = "Bộ nhớ"
+root_none = "Chưa cài đặt"
+install_note = "Ghi zip"
+backup_note = "Phân vùng và dữ liệu"
+restore_note = "Khôi phục từ sao lưu"
+reboot_note = "Hệ thống / recovery"
 tap_to_see_why = "Nhấn để xem lý do"
 no_second_system = "Chưa có hệ thống thứ hai"
 
