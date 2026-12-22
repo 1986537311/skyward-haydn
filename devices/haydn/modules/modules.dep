@@ -1,1 +1,14 @@
-focaltech_touch.ko: msm_drm.ko xiaomi_touch.ko
+msm_drm.ko:
+hwid.ko:
+exfat.ko:
+mi_cnss_statistic.ko:
+device_management_service_v01.ko:
+wlan_firmware_service_v01.ko:
+xiaomi_touch.ko: msm_drm.ko
+qti_battery_charger_main.ko: msm_drm.ko
+focaltech_touch.ko: xiaomi_touch.ko msm_drm.ko
+led-class-flash.ko:
+leds-qti-flash.ko: led-class-flash.ko qti_battery_charger_main.ko msm_drm.ko
+cnss2.ko: device_management_service_v01.ko wlan_firmware_service_v01.ko hwid.ko
+qca_cld3_wlan.ko: cnss2.ko device_management_service_v01.ko wlan_firmware_service_v01.ko mi_cnss_statistic.ko hwid.ko
+qca_cld3_qca6390.ko: cnss2.ko device_management_service_v01.ko wlan_firmware_service_v01.ko mi_cnss_statistic.ko hwid.ko

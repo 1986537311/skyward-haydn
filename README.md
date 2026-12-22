@@ -39,6 +39,13 @@ Virtual A/B and has no recovery partition: its recovery resources live in the
 boot image, so the image is built on `boot` and flashed there. It has no
 `init_boot` partition either, so dual boot is not available.
 
+The image carries its own kernel and the kernel modules it uses — the display,
+the touchscreen and Xiaomi's touch layer, the charger, the flash LED, exFAT and
+the WLAN stack — inside its ramdisk, all from that same stock build. It loads
+none of the phone's own modules, so the recovery only needs the phone to be a
+Redmi K40 Pro: the system build installed on the phone, and its kernel, do not
+matter.
+
 ## Features
 
 Skyward upstream already provides a full recovery. This fork keeps those
@@ -98,10 +105,10 @@ The full device configuration is in [`devices/haydn.toml`](devices/haydn.toml).
 
 ## Install
 
-Skyward needs an unlocked bootloader. The release is packed for
+Skyward needs an unlocked bootloader. The image's kernel and modules are from
 `OS1.0.15.0.UKKCNXM`. Release zips are named
 `skyward-<version>-haydn-<stock>.zip`, where `<stock>` is the Xiaomi build
-the image is packed on.
+those were taken from.
 
 Download the newest zip and `SHA256SUMS` from
 [Releases](https://github.com/40120332/skyward-haydn/releases), then check
@@ -218,8 +225,9 @@ different set of placeholders. Draw the pages in a language with
 
 - This is an unofficial port, not affiliated with Xiaomi or the upstream
   Skyward project.
-- The image is packed for `OS1.0.15.0.UKKCNXM`. A different stock build may
-  need a new port, or at least a new stock boot partition.
+- The image's kernel and its modules are from `OS1.0.15.0.UKKCNXM`, and it
+  reads none of the phone's own modules: a phone running another system build
+  still boots it.
 - Flashing the boot partition can brick the phone. Back up
   anything important first.
 - The phone has no `init_boot` partition, so dual boot is not available.
