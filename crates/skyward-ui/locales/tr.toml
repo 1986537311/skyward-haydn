@@ -1718,6 +1718,7 @@ one = "{n} app"
 other = "{n} apps"
 
 [shade]
+torch = "El feneri"
 title = "Kontrol merkezi"
 
 [hybrid_images]

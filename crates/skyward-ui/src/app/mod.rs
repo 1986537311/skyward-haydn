@@ -613,6 +613,8 @@ pub enum Effect {
     FileTransfer(bool),
     /// Give a computer connected over USB a root shell over adb, or stop.
     Adb(bool),
+    /// Turn the torch on, or off.
+    Torch(bool),
     /// Start receiving a package over USB.
     Sideload,
     /// Start installing the file at this path from the top of a place,

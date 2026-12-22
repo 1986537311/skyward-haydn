@@ -133,6 +133,7 @@ impl App {
                     Switch::ShowPassword => &mut self.state.show_password,
                     Switch::KeepBackups => &mut self.state.keep_backups,
                     Switch::KeepSystems => &mut self.state.keep_systems,
+                    Switch::Torch => &mut self.state.torch,
                     Switch::FollowDark => &mut self.state.follow_system_dark,
                     Switch::NightDark => &mut self.state.night_dark,
                     Switch::Wlan | Switch::SystemTimeZone => unreachable!("the switch is turned above"),
@@ -143,6 +144,7 @@ impl App {
                 match switch {
                     Switch::FileTransfer => return vec![Effect::FileTransfer(now_on)],
                     Switch::Adb => return vec![Effect::Adb(now_on)],
+                    Switch::Torch => return vec![Effect::Torch(now_on)],
                     _ => {}
                 }
             }

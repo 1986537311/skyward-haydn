@@ -71,6 +71,8 @@ pub enum Icon {
     Module,
     /// Four rounded squares in a grid, as an app drawer shows the apps.
     Apps,
+    /// A torch: its head over a body, for the control centre.
+    Torch,
 }
 
 /// The stock icons' box: every outline here is laid out in it.
@@ -386,6 +388,13 @@ const APPS: &[Part] = &[
     add(Shape::Fill("M17.2,15.5H19.6C20.539,15.5 21.3,16.261 21.3,17.2V19.6C21.3,20.539 20.539,21.3 19.6,21.3H17.2C16.261,21.3 15.5,20.539 15.5,19.6V17.2C15.5,16.261 16.261,15.5 17.2,15.5Z")),
 ];
 
+/// A torch: its head, the bar across it and its body.
+const TORCH: &[Part] = &[
+    add(Shape::Fill("M9.6,5.6H18.4C18.9,5.6 19.3,6 19.3,6.5L18.2,11H9.8L8.7,6.5C8.7,6 9.1,5.6 9.6,5.6Z")),
+    add(Shape::Fill("M10.4,12H17.6V21.4C17.6,22.2 17.8,22.8 16.2,22.8H11.8C11,22.8 10.4,22.2 10.4,21.4Z")),
+    add(Shape::Fill("M12.6,7.8H15.4V9.2H12.6Z")),
+];
+
 /// What `icon`'s glyph is drawn from, and at what share of its size.
 fn outline(icon: Icon) -> (&'static [Part], f32) {
     match icon {
@@ -414,6 +423,7 @@ fn outline(icon: Icon) -> (&'static [Part], f32) {
         Icon::Systems => (SYSTEMS, 1.0),
         Icon::Module => (MODULE, 1.0),
         Icon::Apps => (APPS, 1.0),
+        Icon::Torch => (TORCH, 1.0),
     }
 }
 

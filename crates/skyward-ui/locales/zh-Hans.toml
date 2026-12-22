@@ -1702,6 +1702,7 @@ data_closed = "请先完成「解密」，再查看和管理应用。"
 other = "{n} 个应用"
 
 [shade]
+torch = "手电筒"
 title = "控制中心"
 
 [hybrid_images]

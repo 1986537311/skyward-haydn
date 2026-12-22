@@ -63,6 +63,8 @@ pub enum Switch {
     KeepBackups,
     /// Leave the second system when a factory reset keeps files.
     KeepSystems,
+    /// The torch is on.
+    Torch,
     /// The theme follows the installed system's dark mode.
     FollowDark,
     /// The theme turns dark by night.

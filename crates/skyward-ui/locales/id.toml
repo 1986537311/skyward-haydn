@@ -1702,6 +1702,7 @@ data_closed = "Open the data partition first to see and manage apps."
 other = "{n} app"
 
 [shade]
+torch = "Senter"
 title = "Pusat kontrol"
 
 [hybrid_images]

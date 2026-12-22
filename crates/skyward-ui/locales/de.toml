@@ -1718,6 +1718,7 @@ one = "{n} app"
 other = "{n} apps"
 
 [shade]
+torch = "Taschenlampe"
 title = "Kontrollzentrum"
 
 [hybrid_images]

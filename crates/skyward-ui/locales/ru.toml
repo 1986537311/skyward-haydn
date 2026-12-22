@@ -1750,6 +1750,7 @@ many = "{n} apps"
 other = "{n} apps"
 
 [shade]
+torch = "Фонарик"
 title = "Центр управления"
 
 [hybrid_images]

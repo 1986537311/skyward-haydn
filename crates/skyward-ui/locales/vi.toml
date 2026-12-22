@@ -1718,6 +1718,7 @@ one = "{n} app"
 other = "{n} apps"
 
 [shade]
+torch = "Đèn pin"
 title = "Trung tâm điều khiển"
 
 [hybrid_images]

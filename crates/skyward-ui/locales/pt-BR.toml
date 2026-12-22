@@ -1734,6 +1734,7 @@ many = "{n} apps"
 other = "{n} apps"
 
 [shade]
+torch = "Lanterna"
 title = "Central de controle"
 
 [hybrid_images]

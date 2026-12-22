@@ -74,6 +74,8 @@ pub struct State {
     pub file_transfer: bool,
     /// A computer connected over USB gets a root shell over adb.
     pub adb: bool,
+    /// The torch is on.
+    pub torch: bool,
     pub reboot: usize,
     /// What the wipe page has chosen, by place in [`WIPES`].
     pub wipe: [bool; WIPES.len()],
@@ -392,6 +394,7 @@ impl Default for State {
             owner: None,
             file_transfer: true,
             adb: true,
+            torch: false,
             reboot: 0,
             wipe: [false; WIPES.len()],
             keep_backups: true,

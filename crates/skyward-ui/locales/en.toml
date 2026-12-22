@@ -1961,6 +1961,7 @@ one = "{n} app"
 other = "{n} apps"
 
 [shade]
+torch = "Flashlight"
 title = "Control centre"
 
 [hybrid_images]

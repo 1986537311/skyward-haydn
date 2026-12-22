@@ -1119,6 +1119,26 @@ fn system_dark() -> Option<bool> {
 /// open goes to the kernel log with why. Where the phone's secure hardware
 /// still holds off tries at the screen lock asked for, as an earlier try
 /// was told, the page counts the rest of the wait down.
+/// Turns the torch on or off, through the LED node the phone's torch
+/// keeps: the first LED class node named for a torch or the flashlight,
+/// written its brightest or its off. Nothing to write where the phone has
+/// no such node.
+fn torch(on: bool) -> Result<()> {
+    for entry in fs::read_dir("/sys/class/leds")?.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !name.contains("torch") && !name.contains("flashlight") {
+            continue;
+        }
+        let dir = entry.path();
+        let max = fs::read_to_string(dir.join("max_brightness")).ok().and_then(|v| v.trim().parse::<i32>().ok()).filter(|&v| v > 0).unwrap_or(1);
+        let value = if on { max } else { 0 };
+        if fs::write(dir.join("brightness"), format!("{value}\n")).is_ok() {
+            return Ok(());
+        }
+    }
+    Ok(())
+}
+
 fn show_closed(app: &mut App, closed: &[Closed], now: u64) -> Result<()> {
     use skyward_crypto::user::Lock;
     skyward_sys::kmsg(&format!("the users whose own files are still closed: {:?}", closed.iter().map(|c| c.user).collect::<Vec<_>>()))?;
@@ -3527,6 +3547,7 @@ impl Pages<'_> {
             Effect::EnterRecovery => self.enter_recovery()?,
             Effect::FileTransfer(on) => self.file_transfer(on, now)?,
             Effect::Adb(on) => self.adb(on, now)?,
+            Effect::Torch(on) => torch(on)?,
         }
         Ok(Vec::new())
     }

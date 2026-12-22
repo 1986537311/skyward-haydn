@@ -98,6 +98,13 @@ pub(crate) fn tiles(s: &State) -> Vec<Tile> {
         action: Action::Toggle(Switch::FileTransfer),
     });
     tiles.push(Tile {
+        label: lang.pick(texts::shade::TORCH).to_string(),
+        icon: Some(Icon::Torch),
+        moon: false,
+        on: s.torch,
+        action: Action::Toggle(Switch::Torch),
+    });
+    tiles.push(Tile {
         label: lang.pick(texts::settings::DARK_MODE).to_string(),
         icon: None,
         moon: true,
@@ -191,7 +198,7 @@ mod tests {
         let top = -100.0;
         let bottom = top + height(&t);
         let lay = layout(&t, &s, top);
-        assert_eq!((lay.tiles.len(), lay.sliders.len()), (3, 2), "WLAN, file transfer, the dark theme, and two sliders");
+        assert_eq!((lay.tiles.len(), lay.sliders.len()), (4, 2), "WLAN, file transfer, the torch, the dark theme, and two sliders");
         assert!(lay.title.y >= top && lay.title.y + lay.title.h < bottom);
         for (r, _) in &lay.tiles {
             assert!(r.x >= 0.0 && r.x + r.w <= t.m.w as f32 && r.y >= top && r.y + r.h < bottom, "{r:?}");
@@ -202,8 +209,8 @@ mod tests {
         }
         let p = panel(&t, &f, &s, top);
         assert_eq!(p.canvas.h, height(&t).ceil() as u32);
-        assert_eq!((p.tiles.len(), p.sliders.len()), (3, 2));
+        assert_eq!((p.tiles.len(), p.sliders.len()), (4, 2));
         // A phone without a WLAN of its own shows the two switches it has.
-        assert_eq!(layout(&t, &State { wlan: None, ..s }, 0.0).tiles.len(), 2);
+        assert_eq!(layout(&t, &State { wlan: None, ..s }, 0.0).tiles.len(), 3);
     }
 }

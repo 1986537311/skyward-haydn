@@ -1702,6 +1702,7 @@ data_closed = "Open the data partition first to see and manage apps."
 other = "{n} 個のアプリ"
 
 [shade]
+torch = "ライト"
 title = "コントロールセンター"
 
 [hybrid_images]
