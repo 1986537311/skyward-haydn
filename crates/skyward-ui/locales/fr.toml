@@ -726,6 +726,8 @@ computer = "Un ordinateur relié par câble reconnaît le téléphone comme un p
 leave = "Pour en sortir, maintenez le bouton Marche/Arrêt plus de 10 secondes, ce qui force le redémarrage du téléphone."
 
 [specs]
+cpu_temp = "Température du CPU"
+wifi_temp = "Température du Wi-Fi"
 compiler = "Compilé par"
 built = "Compilé"
 model = "Modèle"

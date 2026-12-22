@@ -721,6 +721,8 @@ computer = "Máy tính nối bằng cáp nhận điện thoại là cổng Qualc
 leave = "Để thoát, nhấn giữ nút nguồn hơn 10 giây. Điện thoại sẽ buộc khởi động lại."
 
 [specs]
+cpu_temp = "Nhiệt độ CPU"
+wifi_temp = "Nhiệt độ Wi-Fi"
 compiler = "Người biên dịch"
 built = "Thời gian biên dịch"
 model = "Kiểu máy"

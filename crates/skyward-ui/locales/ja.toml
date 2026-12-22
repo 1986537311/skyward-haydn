@@ -716,6 +716,8 @@ computer = "ケーブルでパソコンに接続すると、Qualcomm 9008 ポー
 leave = "終了するには、電源ボタンを 10 秒以上長押しして、強制的に再起動してください。"
 
 [specs]
+cpu_temp = "CPU 温度"
+wifi_temp = "Wi-Fi 温度"
 compiler = "ビルド担当"
 built = "ビルド日時"
 model = "モデル"

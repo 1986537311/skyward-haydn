@@ -55,6 +55,10 @@ pub struct DeviceInfo {
     pub kernel: Option<String>,
     pub storage: Option<Storage>,
     pub battery: Option<Battery>,
+    /// The hottest of the CPU thermal zones, in tenths of a degree Celsius.
+    pub cpu_temp: Option<i32>,
+    /// The WLAN thermal zone, in tenths of a degree Celsius.
+    pub wifi_temp: Option<i32>,
     pub slot: Option<Slot>,
     pub snapshot: SnapshotState,
     pub boot: Boot,
@@ -83,6 +87,8 @@ impl DeviceInfo {
             kernel: None,
             storage: None,
             battery,
+            cpu_temp: None,
+            wifi_temp: None,
             slot: None,
             snapshot: SnapshotState::None,
             boot: Boot { unlocked: None, verified: None },
@@ -302,6 +308,28 @@ pub fn collect(cfg: &DeviceConfig) -> Result<DeviceInfo> {
     collect_with(cfg, battery_now()?)
 }
 
+/// The hottest temperature, in tenths of a degree Celsius, among the
+/// thermal zones whose type starts with `kind`; none when no zone of the
+/// kind gives one.
+fn thermal(kind: &str) -> Option<i32> {
+    let mut hottest: Option<i32> = None;
+    for entry in std::fs::read_dir("/sys/class/thermal").ok()?.flatten() {
+        if !entry.file_name().to_string_lossy().starts_with("thermal_zone") {
+            continue;
+        }
+        let dir = entry.path();
+        if !std::fs::read_to_string(dir.join("type")).is_ok_and(|t| t.trim().starts_with(kind)) {
+            continue;
+        }
+        let Ok(value) = std::fs::read_to_string(dir.join("temp")).and_then(|t| t.trim().parse::<i32>().map_err(std::io::Error::other)) else { continue };
+        if value <= 0 || value > 1000 {
+            continue;
+        }
+        hottest = Some(hottest.map_or(value, |h| h.max(value)));
+    }
+    hottest
+}
+
 /// The phone's details with `battery` for the battery, read apart: by one
 /// who reads it oftener than the rest, or who goes on without it where it
 /// cannot be read, as the pages do when they come up.
@@ -333,6 +361,8 @@ pub fn collect_with(cfg: &DeviceConfig, battery: Option<Battery>) -> Result<Devi
         kernel: Some(kernel_release()?),
         storage: Some(storage()?),
         battery,
+        cpu_temp: thermal("cpu"),
+        wifi_temp: thermal("wlan").or_else(|| thermal("wifi")),
         slot: skyward_vab::current_slot()?,
         snapshot: skyward_vab::snapshot_state()?,
         boot: Boot { unlocked, verified: skyward_block::boot_param("androidboot.verifiedbootstate")? },
@@ -680,6 +710,8 @@ mod tests {
             kernel: None,
             storage: Some(Storage { total: 494_384_795_648, free: None }),
             battery: None,
+            cpu_temp: None,
+            wifi_temp: None,
             slot: Some(Slot::B),
             snapshot: SnapshotState::Merging,
             boot: Boot { unlocked: Some(true), verified: Some("orange".into()) },

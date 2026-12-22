@@ -726,6 +726,8 @@ computer = "Una computadora conectada por cable reconoce el teléfono como un pu
 leave = "Para salir, mantén presionado el botón de encendido durante más de 10 segundos. Esto fuerza el reinicio del teléfono."
 
 [specs]
+cpu_temp = "Temperatura de la CPU"
+wifi_temp = "Temperatura de Wi-Fi"
 compiler = "Compilado por"
 built = "Compilado"
 model = "Modelo"

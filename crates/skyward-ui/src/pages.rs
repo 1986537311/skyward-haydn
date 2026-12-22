@@ -717,6 +717,12 @@ fn about_cards(cx: &Ctx, c: &mut Canvas) -> (Vec<Hit>, f32, f32) {
     }
     specs.push((l.pick(texts::specs::COMPILER), COMPILER.to_string()));
     specs.push((l.pick(texts::specs::BUILT), crate::BUILD_TIME.to_string()));
+    if let Some(v) = i.cpu_temp {
+        specs.push((l.pick(texts::specs::CPU_TEMP), fmt::celsius(v)));
+    }
+    if let Some(v) = i.wifi_temp {
+        specs.push((l.pick(texts::specs::WIFI_TEMP), fmt::celsius(v)));
+    }
     let y = widgets::spec_card(c, t, f, summary.bottom + m.card_gap, &fmt::model_lines(&i.model), &specs, &tone);
     let links = widgets::list_toned(c, t, f, y + m.card_gap, &[Row::new(l.pick(texts::page::SPECS)), Row::new(l.pick(texts::page::LOGS))], &tone);
     out.extend(hits(&links.rows, &[Action::Open(Screen::Specs), Action::Open(Screen::Logs)]));
@@ -799,6 +805,17 @@ pub fn specs(cx: &Ctx) -> Frame {
         }
         if let Some(v) = b.voltage {
             rows.push((l.pick(texts::specs::VOLTAGE), fmt::volts(v)));
+        }
+        y = widgets::info_card(&mut c, t, f, y + gap, &rows);
+    }
+
+    if i.cpu_temp.is_some() || i.wifi_temp.is_some() {
+        let mut rows = Vec::new();
+        if let Some(v) = i.cpu_temp {
+            rows.push((l.pick(texts::specs::CPU_TEMP), fmt::celsius(v)));
+        }
+        if let Some(v) = i.wifi_temp {
+            rows.push((l.pick(texts::specs::WIFI_TEMP), fmt::celsius(v)));
         }
         y = widgets::info_card(&mut c, t, f, y + gap, &rows);
     }

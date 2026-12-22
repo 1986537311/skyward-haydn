@@ -731,6 +731,8 @@ computer = "Komputer podłączony kablem rozpoznaje telefon jako port Qualcomm 9
 leave = "Aby wyjść, przytrzymaj przycisk zasilania dłużej niż 10 sekund. Wymusi to restart telefonu."
 
 [specs]
+cpu_temp = "Temperatura CPU"
+wifi_temp = "Temperatura Wi-Fi"
 compiler = "Zbudował"
 built = "Zbudowano"
 model = "Model"

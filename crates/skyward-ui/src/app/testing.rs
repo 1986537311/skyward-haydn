@@ -32,6 +32,8 @@ pub(super) fn info() -> DeviceInfo {
         kernel: Some("5.15.178".into()),
         storage: Some(Storage { total: 496_550_785_024, free: None }),
         battery: None,
+        cpu_temp: None,
+        wifi_temp: None,
         slot: None,
         snapshot: SnapshotState::None,
         boot: Boot { unlocked: None, verified: None },

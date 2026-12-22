@@ -726,6 +726,8 @@ computer = "Un computer collegato via cavo riconosce il telefono come porta Qual
 leave = "Per uscire, tieni premuto il tasto di accensione per più di 10 secondi. Questo forza il riavvio del telefono."
 
 [specs]
+cpu_temp = "Temperatura CPU"
+wifi_temp = "Temperatura Wi-Fi"
 compiler = "Compilato da"
 built = "Compilato"
 model = "Modello"

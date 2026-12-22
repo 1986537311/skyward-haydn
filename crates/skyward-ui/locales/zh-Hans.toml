@@ -716,6 +716,8 @@ computer = "用数据线连接电脑后，电脑会将手机识别为高通 9008
 leave = "如需退出，请按住电源键 10 秒以上，手机将强制重启。"
 
 [specs]
+cpu_temp = "CPU 温度"
+wifi_temp = "Wi-Fi 温度"
 compiler = "编译人员"
 built = "编译时间"
 model = "设备型号"

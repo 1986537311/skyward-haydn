@@ -48,6 +48,8 @@ fn info() -> DeviceInfo {
         kernel: Some("5.4.274-qgki-gcc3ec22f5061".into()),
         storage: Some(skyward_info::Storage { total: 128_000_000_000, free: Some(60_000_000_000) }),
         battery: Some(battery),
+        cpu_temp: Some(381),
+        wifi_temp: Some(356),
         slot: Some(Slot::B),
         snapshot: SnapshotState::None,
         boot: Boot { unlocked: Some(true), verified: Some("orange".into()) },

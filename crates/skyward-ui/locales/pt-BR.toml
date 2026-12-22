@@ -726,6 +726,8 @@ computer = "Um computador conectado por cabo reconhece o telefone como uma porta
 leave = "Para sair, segure o botão liga/desliga por mais de 10 segundos. Isso força o telefone a reiniciar."
 
 [specs]
+cpu_temp = "Temperatura da CPU"
+wifi_temp = "Temperatura do Wi-Fi"
 compiler = "Compilado por"
 built = "Compilado"
 model = "Modelo"

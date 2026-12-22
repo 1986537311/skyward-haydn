@@ -721,6 +721,8 @@ computer = "Ein per Kabel verbundener Computer erkennt das Telefon als Qualcomm-
 leave = "Halte zum Verlassen die Ein-/Aus-Taste länger als 10 Sekunden gedrückt. Das erzwingt einen Neustart des Telefons."
 
 [specs]
+cpu_temp = "CPU-Temperatur"
+wifi_temp = "WLAN-Temperatur"
 compiler = "Gebaut von"
 built = "Erstellt"
 model = "Modell"

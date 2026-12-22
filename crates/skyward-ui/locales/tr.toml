@@ -721,6 +721,8 @@ computer = "Kabloyla bağlanan bilgisayar, telefonu Qualcomm 9008 bağlantı nok
 leave = "Çıkmak için güç düğmesini 10 saniyeden uzun basılı tutun. Telefon zorla yeniden başlar."
 
 [specs]
+cpu_temp = "CPU sıcaklığı"
+wifi_temp = "Wi-Fi sıcaklığı"
 compiler = "Derleyen"
 built = "Derlenme"
 model = "Model"

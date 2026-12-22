@@ -716,6 +716,8 @@ computer = "Komputer yang terhubung dengan kabel mengenali ponsel sebagai port Q
 leave = "Untuk keluar, tahan tombol daya lebih dari 10 detik. Ponsel akan dipaksa mulai ulang."
 
 [specs]
+cpu_temp = "Suhu CPU"
+wifi_temp = "Suhu Wi-Fi"
 compiler = "Dibangun oleh"
 built = "Waktu build"
 model = "Model"

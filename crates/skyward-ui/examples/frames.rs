@@ -366,6 +366,8 @@ fn info() -> DeviceInfo {
             quick: false,
             plugged: true,
         }),
+        cpu_temp: Some(381),
+        wifi_temp: Some(356),
         slot: Some(Slot::B),
         snapshot: SnapshotState::None,
         boot: Boot { unlocked: None, verified: None },

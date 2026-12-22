@@ -817,6 +817,8 @@ leave = "To leave, hold the power key for more than 10 seconds, which forces the
 
 # The readings of the About and All specs pages.
 [specs]
+cpu_temp = "CPU temperature"
+wifi_temp = "Wi-Fi temperature"
 compiler = "Compiler"
 built = "Built"
 model = "Model"
