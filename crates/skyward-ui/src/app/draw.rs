@@ -1058,7 +1058,7 @@ mod tests {
         .into();
         assert_eq!(order, want, "the status card, the chips, the tiles, then the list");
         let card = fr.hits[0].rect;
-        assert_eq!(card.y, t.m.dp(52.0), "the status card opens the page under the status bar");
+        assert_eq!(card.y, t.m.dp(40.0), "the owner block and the status card open the page under the status bar");
         let last = fr.hits.last().expect("the last row");
         assert!(last.rect.y + last.rect.h <= h as f32, "all of the rows fit the 1080 × 2400 screen: {}", last.rect.y + last.rect.h);
         // The search is the first row of the advanced tools.

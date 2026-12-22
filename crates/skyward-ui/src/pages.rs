@@ -250,7 +250,7 @@ pub fn home_with_active(cx: &Ctx, _active: Option<Screen>) -> Frame {
     let m = &t.m;
     let mut c = long_page(cx);
     let mut out = Vec::new();
-    let top = m.dp(52.0);
+    let top = m.dp(40.0);
     let inner = m.w as f32 - m.margin * 2.0;
 
     // The status card: the model with the recovery's version, the codename
@@ -283,12 +283,12 @@ pub fn home_with_active(cx: &Ctx, _active: Option<Screen>) -> Frame {
         None => i.codename.clone(),
     };
     let version = format!("Skyward {VERSION}");
-    let card = widgets::home_status(&mut c, t, f, top, &widgets::HomeStatus {
+    let owner = widgets::home_owner(&mut c, t, f, top, s.avatar.as_ref(), s.owner.as_deref().unwrap_or(&i.model));
+    let card_top = owner + m.dp(8.0);
+    let card = widgets::home_status(&mut c, t, f, card_top, &widgets::HomeStatus {
         title: &i.model,
         version: &version,
         sub: &build,
-        avatar: s.avatar.as_ref(),
-        owner: s.owner.as_deref(),
         battery: charge.as_ref().map(|(text, ink)| (text.as_str(), *ink)),
         temperature: temp.as_deref(),
         storage: l.pick(texts::home::STORAGE),

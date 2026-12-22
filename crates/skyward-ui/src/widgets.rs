@@ -3432,11 +3432,6 @@ pub struct HomeStatus<'a> {
     pub title: &'a str,
     pub version: &'a str,
     pub sub: &'a str,
-    /// The owner's picture, the Xiaomi account's; the phone's mark where
-    /// none is read.
-    pub avatar: Option<&'a Canvas>,
-    /// The owner's nickname; drawn under the picture where read.
-    pub owner: Option<&'a str>,
     pub battery: Option<(&'a str, Rgba)>,
     pub temperature: Option<&'a str>,
     pub storage: &'a str,
@@ -3445,51 +3440,82 @@ pub struct HomeStatus<'a> {
     pub share: Option<f32>,
 }
 
+/// A full hue sweep along the nickname, from red on the left to violet on
+/// the right, bright enough on either page.
+fn rainbow(t: f32) -> Rgba {
+    let h = t.rem_euclid(1.0) * 6.0;
+    let c = 0.82f32;
+    let x = c * (1.0 - (h % 2.0 - 1.0).abs());
+    let (r, g, b) = match h as i32 {
+        0 => (c, x, 0.0),
+        1 => (x, c, 0.0),
+        2 => (0.0, c, x),
+        3 => (0.0, x, c),
+        4 => (x, 0.0, c),
+        _ => (c, 0.0, x),
+    };
+    let m = 1.0 - c;
+    Rgba::rgb(((r + m) * 255.0) as u8, ((g + m) * 255.0) as u8, ((b + m) * 255.0) as u8)
+}
+
+/// The owner's picture above the home page's device card and their
+/// nickname under it, large and in rainbow colours, centred on the page.
+/// Returns where the block ends.
+pub fn home_owner(c: &mut Canvas, t: &Theme, f: &Fonts, top: f32, avatar: Option<&Canvas>, name: &str) -> f32 {
+    let m = &t.m;
+    let cx = m.w as f32 / 2.0;
+    let av = m.dp(56.0);
+    let acy = top + av / 2.0;
+    c.fill_circle(cx, acy, av / 2.0, t.pal.avatar);
+    match avatar {
+        Some(photo) => c.blend_in_circle(photo, cx, acy, av / 2.0),
+        None => icons::glyph(c, Icon::Phone, cx, acy, av * 0.86, t.pal.avatar_glyph),
+    }
+    let px = m.dp(24.0);
+    let (tt, tb) = f.heading.ink(px);
+    let cy = top + av + m.dp(4.0) + px * 0.5;
+    let baseline = cy - (tt + tb) / 2.0;
+    let w = c.text_width(&f.heading, name, px);
+    let room = m.w as f32 - m.margin * 2.0;
+    let (px, w) = if w > room { (px * room / w, room) } else { (px, w) };
+    let x0 = cx - w / 2.0;
+    let paint = |x: f32, _y: f32| rainbow((x - x0) / w.max(1.0));
+    c.text_paint(&f.heading, name, x0, baseline, px, &paint, Some(room));
+    top + av + m.dp(4.0) + px
+}
+
 /// The home page's status card: the model with the recovery's version at
 /// its right, the codename and system build under it, the battery and its
 /// temperature, then the room the data partition takes over a bar.
 pub fn home_status(c: &mut Canvas, t: &Theme, f: &Fonts, top: f32, s: &HomeStatus) -> f32 {
     let m = &t.m;
     let (x, w) = (m.margin, m.w as f32 - m.margin * 2.0);
-    let h = m.dp(164.0);
+    let h = m.dp(118.0);
     c.fill_round_rect(x, top, w, h, m.card_radius, t.pal.card);
     let pad = m.dp(16.0);
     let right = x + w - pad;
     let inner = w - pad * 2.0;
-    // The Xiaomi account's picture and nickname, centred on the card: the
-    // picture above, the name under it.
-    let cx = x + w / 2.0;
-    let av = m.dp(34.0);
-    let acy = top + m.dp(27.0);
-    c.fill_circle(cx, acy, av / 2.0, t.pal.avatar);
-    match s.avatar {
-        Some(photo) => c.blend_in_circle(photo, cx, acy, av / 2.0),
-        None => icons::glyph(c, Icon::Phone, cx, acy, av * 0.86, t.pal.avatar_glyph),
-    }
-    if let Some(owner) = s.owner {
-        c.text_center_in(&f.heading, owner, cx, top + m.dp(55.0), m.dp(15.5), t.pal.text, inner);
-    }
     let title_px = m.dp(20.5);
     let vpx = m.dp(12.3);
     let vw = c.text_width(&f.body, s.version, vpx);
-    c.text_top(&f.heading, s.title, x + pad, top + m.dp(68.0), title_px, t.pal.text, Some(inner - vw - m.dp(8.0)));
-    c.text_top(&f.body, s.version, right - vw, top + m.dp(74.0), vpx, t.pal.subtitle, None);
-    c.text_top(&f.body, s.sub, x + pad, top + m.dp(96.0), m.dp(14.2), t.pal.subtitle, Some(inner));
+    c.text_top(&f.heading, s.title, x + pad, top + m.dp(15.0), title_px, t.pal.text, Some(inner - vw - m.dp(8.0)));
+    c.text_top(&f.body, s.version, right - vw, top + m.dp(21.0), vpx, t.pal.subtitle, None);
+    c.text_top(&f.body, s.sub, x + pad, top + m.dp(43.0), m.dp(14.2), t.pal.subtitle, Some(inner));
     if let Some((battery, ink)) = s.battery {
-        icons::glyph(c, Icon::Battery, x + pad + m.dp(8.0), top + m.dp(125.0), m.dp(16.0), ink);
-        c.text_top(&f.body, battery, x + pad + m.dp(21.0), top + m.dp(118.0), m.dp(14.2), ink, Some(inner - m.dp(80.0)));
+        icons::glyph(c, Icon::Battery, x + pad + m.dp(8.0), top + m.dp(72.0), m.dp(16.0), ink);
+        c.text_top(&f.body, battery, x + pad + m.dp(21.0), top + m.dp(65.0), m.dp(14.2), ink, Some(inner - m.dp(80.0)));
     }
     if let Some(temp) = s.temperature {
         let tw = c.text_width(&f.body, temp, m.dp(14.2));
-        c.text_top(&f.body, temp, right - tw, top + m.dp(118.0), m.dp(14.2), t.pal.subtitle, None);
+        c.text_top(&f.body, temp, right - tw, top + m.dp(65.0), m.dp(14.2), t.pal.subtitle, None);
     }
-    c.text_top(&f.body, s.storage, x + pad, top + m.dp(139.0), m.dp(13.2), t.pal.subtitle, Some(m.dp(90.0)));
+    c.text_top(&f.body, s.storage, x + pad, top + m.dp(87.0), m.dp(13.2), t.pal.subtitle, Some(m.dp(90.0)));
     if let Some(v) = s.storage_value {
         let sw = c.text_width(&f.body, v, m.dp(13.2));
-        c.text_top(&f.body, v, right - sw, top + m.dp(139.0), m.dp(13.2), t.pal.subtitle, None);
+        c.text_top(&f.body, v, right - sw, top + m.dp(87.0), m.dp(13.2), t.pal.subtitle, None);
     }
     if let Some(share) = s.share {
-        let (bx, bw, bh, by) = (x + pad, inner, m.dp(6.5), top + m.dp(153.0));
+        let (bx, bw, bh, by) = (x + pad, inner, m.dp(6.5), top + m.dp(104.5));
         c.fill_round_rect(bx, by, bw, bh, bh / 2.0, t.pal.track);
         c.fill_round_rect(bx, by, (bw * share.clamp(0.0, 1.0)).max(bh), bh, bh / 2.0, t.pal.accent);
     }
