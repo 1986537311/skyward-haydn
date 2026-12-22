@@ -1123,25 +1123,37 @@ fn system_dark() -> Option<bool> {
 /// keeps: the first LED class node named for a torch or the flashlight,
 /// written its brightest or its off. Nothing to write where the phone has
 /// no such node.
+/// Turns the torch on or off. The phone's torch hangs off its flash
+/// switch: the switch LED opens the flash path and the torch LED sets the
+/// current. The principal camera's is torch_1 behind switch_1, the one the
+/// phone's own factory test drives; torch_0 behind switch_0 where that is
+/// absent, and the plain flashlight node where neither is.
 fn torch(on: bool) -> Result<()> {
-    // The phone's own flashlight node first, then the torch LEDs; the
-    // brightness node takes the brightest the node allows, or none.
-    let mut chosen: Option<(u8, std::path::PathBuf)> = None;
-    for entry in fs::read_dir("/sys/class/leds")?.flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let rank = match name.as_str() {
-            "flashlight" => 0,
-            _ if name.contains("torch") => 1,
-            _ => continue,
-        };
-        if chosen.as_ref().is_none_or(|(r, _)| rank < *r) {
-            chosen = Some((rank, entry.path()));
-        }
+    const LEDS: &str = "/sys/class/leds";
+    let pair = [("led:torch_1", "led:switch_1"), ("led:torch_0", "led:switch_0")]
+        .into_iter()
+        .find(|(torch, _)| Path::new(LEDS).join(torch).join("brightness").exists());
+    let (torch, switch) = match pair {
+        Some((torch, switch)) => (Path::new(LEDS).join(torch), Some(Path::new(LEDS).join(switch))),
+        None => (Path::new(LEDS).join("flashlight"), None),
+    };
+    if !torch.join("brightness").exists() {
+        return Ok(());
     }
-    if let Some((_, dir)) = chosen {
-        let max = fs::read_to_string(dir.join("max_brightness")).ok().and_then(|v| v.trim().parse::<i32>().ok()).filter(|&v| v > 0).unwrap_or(1);
-        let value = if on { max } else { 0 };
-        let _ = fs::write(dir.join("brightness"), format!("{value}\n"));
+    let max = fs::read_to_string(torch.join("max_brightness")).ok().and_then(|v| v.trim().parse::<i32>().ok()).filter(|&v| v > 0).unwrap_or(1);
+    // The LED's current is set first and the switch strobes it on: the
+    // switch only turns on the channels already given a brightness, and
+    // turns them off again the other way round.
+    if on {
+        let _ = fs::write(torch.join("brightness"), format!("{max}\n"));
+        if let Some(switch) = &switch {
+            let _ = fs::write(switch.join("brightness"), "1\n");
+        }
+    } else {
+        if let Some(switch) = &switch {
+            let _ = fs::write(switch.join("brightness"), "0\n");
+        }
+        let _ = fs::write(torch.join("brightness"), "0\n");
     }
     Ok(())
 }
