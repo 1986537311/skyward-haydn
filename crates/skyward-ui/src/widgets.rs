@@ -3516,7 +3516,7 @@ pub struct HomeTile<'a> {
 }
 
 /// The home page's big tiles, two to a row.
-pub fn home_tiles(c: &mut Canvas, t: &Theme, f: &Fonts, top: f32, tiles: &[HomeTile]) -> Block {
+pub fn home_tiles(c: &mut Canvas, t: &Theme, f: &Fonts, top: f32, tiles: &[HomeTile], hot: Option<usize>) -> Block {
     let m = &t.m;
     let gap = m.dp(12.0);
     let w = ((m.w as f32 - m.margin * 2.0 - gap) / 2.0).floor();
@@ -3524,13 +3524,18 @@ pub fn home_tiles(c: &mut Canvas, t: &Theme, f: &Fonts, top: f32, tiles: &[HomeT
     let mut rects = Vec::new();
     for (k, tile) in tiles.iter().enumerate() {
         let (x, y) = (m.margin + (k % 2) as f32 * (w + gap), top + (k / 2) as f32 * (h + gap));
-        c.fill_round_rect(x, y, w, h, m.card_radius, tile.fill.unwrap_or(t.pal.card));
+        let lit = hot == Some(k);
+        let white = Rgba::rgb(255, 255, 255);
+        c.fill_round_rect(x, y, w, h, m.card_radius, if lit { t.pal.accent } else { tile.fill.unwrap_or(t.pal.card) });
         let side = m.dp(38.0);
         let (ix, iy) = (x + m.dp(15.0), y + m.dp(15.0));
-        c.fill_round_rect(ix, iy, side, side, m.dp(10.0), tile.mark);
-        icons::glyph(c, tile.icon, ix + side / 2.0, iy + side / 2.0, side * 0.92, tile.ink);
-        c.text_top(&f.heading, tile.label, x + m.dp(15.0), y + m.dp(60.0), m.dp(17.5), tile.label_ink.unwrap_or(t.pal.text), Some(w - m.dp(26.0)));
-        c.text_top(&f.body, tile.note, x + m.dp(15.0), y + m.dp(81.0), m.dp(12.0), tile.note_ink.unwrap_or(t.pal.subtitle), Some(w - m.dp(26.0)));
+        let (mark, ink) = if lit { (Rgba::rgb(0, 0, 0), t.pal.accent) } else { (tile.mark, tile.ink) };
+        c.fill_round_rect(ix, iy, side, side, m.dp(10.0), mark);
+        icons::glyph(c, tile.icon, ix + side / 2.0, iy + side / 2.0, side * 0.92, ink);
+        let label_ink = if lit { white } else { tile.label_ink.unwrap_or(t.pal.text) };
+        let note_ink = if lit { white.with_alpha(200) } else { tile.note_ink.unwrap_or(t.pal.subtitle) };
+        c.text_top(&f.heading, tile.label, x + m.dp(15.0), y + m.dp(60.0), m.dp(17.5), label_ink, Some(w - m.dp(26.0)));
+        c.text_top(&f.body, tile.note, x + m.dp(15.0), y + m.dp(81.0), m.dp(12.0), note_ink, Some(w - m.dp(26.0)));
         rects.push(Rect::new(x, y, w, h));
     }
     let rows = (tiles.len() as f32 / 2.0).ceil();

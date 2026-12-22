@@ -76,6 +76,9 @@ pub struct State {
     pub adb: bool,
     /// The torch is on.
     pub torch: bool,
+    /// The home tile a finger is on, by its place: it wears the accent
+    /// colour while held, and the card's otherwise.
+    pub tile_press: Option<usize>,
     pub reboot: usize,
     /// What the wipe page has chosen, by place in [`WIPES`].
     pub wipe: [bool; WIPES.len()],
@@ -395,6 +398,7 @@ impl Default for State {
             file_transfer: true,
             adb: true,
             torch: false,
+            tile_press: None,
             reboot: 0,
             wipe: [false; WIPES.len()],
             keep_backups: true,

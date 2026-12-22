@@ -1124,17 +1124,24 @@ fn system_dark() -> Option<bool> {
 /// written its brightest or its off. Nothing to write where the phone has
 /// no such node.
 fn torch(on: bool) -> Result<()> {
+    // The phone's own flashlight node first, then the torch LEDs; the
+    // brightness node takes the brightest the node allows, or none.
+    let mut chosen: Option<(u8, std::path::PathBuf)> = None;
     for entry in fs::read_dir("/sys/class/leds")?.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        if !name.contains("torch") && !name.contains("flashlight") {
-            continue;
+        let rank = match name.as_str() {
+            "flashlight" => 0,
+            _ if name.contains("torch") => 1,
+            _ => continue,
+        };
+        if chosen.as_ref().is_none_or(|(r, _)| rank < *r) {
+            chosen = Some((rank, entry.path()));
         }
-        let dir = entry.path();
+    }
+    if let Some((_, dir)) = chosen {
         let max = fs::read_to_string(dir.join("max_brightness")).ok().and_then(|v| v.trim().parse::<i32>().ok()).filter(|&v| v > 0).unwrap_or(1);
         let value = if on { max } else { 0 };
-        if fs::write(dir.join("brightness"), format!("{value}\n")).is_ok() {
-            return Ok(());
-        }
+        let _ = fs::write(dir.join("brightness"), format!("{value}\n"));
     }
     Ok(())
 }

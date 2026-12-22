@@ -29,7 +29,7 @@ sources = ["skyward", "vendor_boot", "vendor_dlkm", "vendor"]
 # the stock init also tries and they are refused there. The battery's
 # charger driver makes the gauge the pages read the level and the
 # temperature from, which the stock recovery loads too.
-load = ["focaltech_touch", "xiaomi_touch", "qti_battery_charger_main"]
+load = ["focaltech_touch", "xiaomi_touch", "qti_battery_charger_main", "led-class-flash", "leds-qti-flash"]
 
 [touch]
 # The Focaltech controller puts itself to sleep a moment after the last

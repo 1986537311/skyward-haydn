@@ -381,16 +381,16 @@ pub fn home_with_active(cx: &Ctx, _active: Option<Screen>) -> Frame {
             label: l.pick(texts::page::INSTALL),
             note: l.pick(texts::home::INSTALL_NOTE),
             icon: Icon::Install,
-            fill: Some(accent),
+            fill: None,
             mark: Rgba::rgb(0, 0, 0),
             ink: accent,
-            label_ink: Some(white),
-            note_ink: Some(white.with_alpha(200)),
+            label_ink: None,
+            note_ink: None,
         },
         widgets::HomeTile { label: l.pick(texts::page::BACKUP), note: l.pick(texts::home::BACKUP_NOTE), icon: Icon::Backup, fill: None, mark: BLUE, ink: white, label_ink: None, note_ink: None },
         widgets::HomeTile { label: l.pick(texts::page::RESTORE), note: l.pick(texts::home::RESTORE_NOTE), icon: Icon::Restore, fill: None, mark: GREEN, ink: white, label_ink: None, note_ink: None },
         widgets::HomeTile { label: l.pick(texts::page::REBOOT), note: l.pick(texts::home::REBOOT_NOTE), icon: Icon::Power, fill: None, mark: ORANGE, ink: white, label_ink: None, note_ink: None },
-    ]);
+    ], s.tile_press);
     out.extend(hits(&tiles.rows, &tile_screens.map(Action::Open)));
     y = tiles.bottom + m.card_gap;
 

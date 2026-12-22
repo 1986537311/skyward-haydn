@@ -199,6 +199,16 @@ impl App {
                 }
                 self.finger = Some(finger);
                 let action = hit.map(|h| h.0);
+                // A home tile lights in the accent colour while the finger is
+                // on it.
+                if self.screen() == Screen::Home {
+                    let tile = action.and_then(home_tile);
+                    if self.state.tile_press != tile {
+                        self.state.tile_press = tile;
+                        self.refresh();
+                        self.dirty = true;
+                    }
+                }
                 // A finger on a field puts the field's cursor as it lifts
                 // or slides along the text.
                 self.field = action.and_then(|action| self.field_of(action));
@@ -448,6 +458,11 @@ impl App {
                 Drag::Slider(Slider::Vibration, _) if self.state.vibrate => fx.push(Effect::Haptic),
                 _ => {}
             },
+        }
+        // A home tile the finger has left goes back to its card's colour.
+        let on_tile = matches!(self.drag, Drag::Press { action: Some(a), .. } if home_tile(a).is_some());
+        if !on_tile && self.state.tile_press.take().is_some() {
+            self.dirty = true;
         }
         if self.pressing() != pressing {
             self.dirty = true;

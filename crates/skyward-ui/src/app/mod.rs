@@ -1285,6 +1285,18 @@ impl Morph {
     }
 }
 
+/// The home page's big tile an action opens, by its place: install,
+/// backup, restore and restart, in the order they are drawn.
+fn home_tile(action: Action) -> Option<usize> {
+    match action {
+        Action::Open(Screen::Install) => Some(0),
+        Action::Open(Screen::Backup) => Some(1),
+        Action::Open(Screen::Restore) => Some(2),
+        Action::Open(Screen::Reboot) => Some(3),
+        _ => None,
+    }
+}
+
 /// A row of the page under a finger, darkening behind its words and icon:
 /// where it lies on the page, when it starts darkening, and when it starts
 /// fading back.
