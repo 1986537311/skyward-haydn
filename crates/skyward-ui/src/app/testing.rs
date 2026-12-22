@@ -209,11 +209,6 @@ pub(super) fn scroll_to(app: &mut App, f: &Fonts, to: f32, now: u64) {
     assert!((app.top().1 - to).abs() < 0.01, "{} {to}", app.top().1);
 }
 
-/// A screen the compact reference home's rows fit on with a little room to
-/// spare (the last row ends at 2618 px), and a notice in the device card
-/// pushes the last row below (to 2862 px).
-pub(super) const SNUG: u32 = 2700;
-
 /// The installing page, opened from the install page, with the
 /// installer started and waiting for the computer.
 pub(super) fn sideloading(f: &Fonts, i: &DeviceInfo) -> App {

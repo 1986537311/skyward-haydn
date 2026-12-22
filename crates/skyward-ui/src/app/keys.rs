@@ -496,13 +496,13 @@ mod tests {
         let i = DeviceInfo { snapshot: SnapshotState::Snapshotted, ..info() };
         let mut app = App::new(Screen::Home, W, 1500, PPD);
         let (_, y) = spot(&mut app, &f, &i, Action::Open(Screen::Wipe));
-        assert!(y > 1500 as f32, "the compact home's last row falls below the screen once the notice it carries has grown the card");
+        assert!(y > 1500_f32, "the compact home's last row falls below the screen once the notice it carries has grown the card");
         light_on(&mut app, &f, &i, Stop::Hit(Action::Open(Screen::Wipe)));
         for ms in (0..3000).step_by(8) {
             app.tick(ms);
         }
         let (_, y) = spot(&mut app, &f, &i, Action::Open(Screen::Wipe));
-        assert!(y < 1500 as f32, "the page scrolled the lit row into view");
+        assert!(y < 1500_f32, "the page scrolled the lit row into view");
         press(&mut app, Key::Power, 3000);
         assert_eq!(app.screen(), Screen::Wipe);
     }
