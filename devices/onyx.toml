@@ -7,7 +7,6 @@ soc = { hans = "第四代骁龙®8s移动平台", hant = "Snapdragon® 8s Gen 4 
 os_version_prop = "ro.mi.os.version.incremental"
 
 [display]
-# 6.83" AMOLED, 2772×1280.
 width = 1280
 height = 2772
 density = 512
@@ -17,8 +16,6 @@ diagonal = 6.83
 sources = ["vendor_boot", "vendor_dlkm", "vendor", "system_dlkm"]
 load = ["nt38771_touch", "xiaomi_touch"]
 
-# Xiaomi's touch layer reports the panel's raw events to the system; the
-# stock recovery starts it with the vendor's own libraries.
 [[service]]
 path = "/odm/bin/touch_report_debug"
 libraries = ["/odm/lib64", "/vendor/lib64", "/vendor/lib64/hw", "/system/lib64"]
@@ -29,17 +26,12 @@ capabilities = ["SYS_NICE"]
 [firmware]
 partition = "modem"
 
-# The recovery mounts persist itself, as the phone's own programs keep files
-# of their own there; WLAN reads the factory MAC from it.
 [partitions]
 mounted = ["persist"]
 
 [logd]
 libraries = ["/mnt/system/system/lib64/libsysutils.so", "/mnt/system/system/lib64/libcap.so"]
 
-# WLAN: Qualcomm's WCN7750 on SM8735, driven over icnss. The driver asks for
-# its host configuration and MAC under wlan/qca_cld/wcn7750/; the MAC is the
-# factory file on persist.
 [wlan]
 modules = ["rfkill", "qca_cld3_wcn7750"]
 writes = [
@@ -55,33 +47,10 @@ supplicant = "/vendor/bin/hw/wpa_supplicant"
 libraries = ["/mnt/system/system/lib64/bootstrap", "/mnt/system/system/lib64", "/vendor/lib64", "/system/lib64"]
 service = "android.hardware.wifi.supplicant.ISupplicant/default"
 probe = "http://connect.rom.miui.com/generate_204"
-# The vendor supplicant is an AIDL build: the library answers its service
-# registration, which the recovery's service directory refuses.
-preload = "/skyward/libwpa_aidl_shim.so"
 
 [update]
 server = "https://update.miui.com/updates/miotaV3.php"
 
-# The nodes Qualcomm's secure world is reached through.
-[[owners]]
-user = "system"
-group = "drmrpc"
-mode = 0o660
-paths = ["/dev/qseecom"]
-
-[[owners]]
-user = "system"
-group = "system"
-mode = 0o664
-paths = ["/dev/ion"]
-
-[[owners]]
-user = "system"
-group = "system"
-mode = 0o600
-paths = ["/dev/0:0:0:49476"]
-
-# qcom-hv-haptics through the i2c device the stock tree names.
 [haptics]
 activate = "/sys/bus/i2c/devices/5-005a/activate"
 duration = "/sys/bus/i2c/devices/5-005a/duration"
@@ -110,4 +79,3 @@ logs = [
 version = "OS4.0.4.0.XOLCNXM"
 package = "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/OS4.0.4.0.XOLCNXM/onyx-ota_full-OS4.0.4.0.XOLCNXM-user-17.0-0343091c69.zip"
 recovery = "5d4f69dde74c49ae852e6d6d68f9e7824afbcd3ab27a7061db4787520b15b95a"
-partition = "recovery"
