@@ -201,6 +201,7 @@ fn main() -> anyhow::Result<()> {
         app.state.data = Data::Open;
         app.state.apps = Some(Ok(sample_apps()));
     }, 5000)?;
+    render(&out, "backup.png", Screen::Backup, |app| { app.state.data = Data::Open; }, 5000)?;
     render(&out, "app-info.png", Screen::AppInfo, |app| {
         app.state.data = Data::Open;
         app.state.apps = Some(Ok(sample_apps()));

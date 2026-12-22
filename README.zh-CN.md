@@ -12,9 +12,10 @@
 > **适用范围：** 这里发布的每个镜像都为红米 K40 Pro（代号 `haydn`）打包。不要刷到其他手机上；fastboot 不会检查代号。上游 Skyward 支持其他机型，请使用[上游仓库](https://github.com/kirklin/skyward)。
 
 <p align="center">
-  <img src="assets/haydn-home.png" width="30%" alt="首页">
-  <img src="assets/haydn-apps.png" width="30%" alt="应用管理">
-  <img src="assets/haydn-backup.png" width="30%" alt="创建备份">
+  <img src="assets/haydn-home.png" width="24%" alt="首页">
+  <img src="assets/haydn-theme.png" width="24%" alt="主题">
+  <img src="assets/haydn-apps.png" width="24%" alt="应用管理">
+  <img src="assets/haydn-backup.png" width="24%" alt="创建备份">
 </p>
 
 ## 机型

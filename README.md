@@ -17,9 +17,10 @@ Pro**, and it builds and publishes images for that phone alone.
 > [the upstream repository](https://github.com/kirklin/skyward) for those.
 
 <p align="center">
-  <img src="assets/haydn-home.png" width="30%" alt="Home">
-  <img src="assets/haydn-apps.png" width="30%" alt="Apps">
-  <img src="assets/haydn-backup.png" width="30%" alt="Create a backup">
+  <img src="assets/haydn-home.png" width="24%" alt="Home">
+  <img src="assets/haydn-theme.png" width="24%" alt="Theme">
+  <img src="assets/haydn-apps.png" width="24%" alt="Apps">
+  <img src="assets/haydn-backup.png" width="24%" alt="Create a backup">
 </p>
 
 ## The phone
