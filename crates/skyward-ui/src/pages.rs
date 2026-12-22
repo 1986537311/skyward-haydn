@@ -287,6 +287,8 @@ pub fn home_with_active(cx: &Ctx, _active: Option<Screen>) -> Frame {
         title: &i.model,
         version: &version,
         sub: &build,
+        avatar: s.avatar.as_ref(),
+        owner: s.owner.as_deref(),
         battery: charge.as_ref().map(|(text, ink)| (text.as_str(), *ink)),
         temperature: temp.as_deref(),
         storage: l.pick(texts::home::STORAGE),
