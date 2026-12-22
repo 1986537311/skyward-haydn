@@ -674,6 +674,7 @@ both_slots = "Die neue Version kommt in die recovery-Partition des Slots, der al
 reboot_to_use = "Starte nach dem Update ins Recovery neu, um die neue Version zu nutzen."
 
 [settings]
+theme = "Design"
 light_mode = "Heller Modus"
 dark_mode = "Dunkler Modus"
 brightness = "Helligkeit"
@@ -720,6 +721,8 @@ computer = "Ein per Kabel verbundener Computer erkennt das Telefon als Qualcomm-
 leave = "Halte zum Verlassen die Ein-/Aus-Taste länger als 10 Sekunden gedrückt. Das erzwingt einen Neustart des Telefons."
 
 [specs]
+compiler = "Gebaut von"
+built = "Erstellt"
 model = "Modell"
 processor = "Prozessor"
 ram = "RAM"
@@ -1717,3 +1720,20 @@ title = "Kontrollzentrum"
 
 [hybrid_images]
 note = "Boot images, system updates and backups in one place."
+
+
+[theme]
+obsidian = "Obsidian"
+obsidian_note = "Schwarz mit grünem Akzent"
+graphite = "Graphit"
+graphite_note = "Dunkelgrau mit blauem Akzent"
+midnight = "Mitternacht"
+midnight_note = "Tiefschwarz mit orangem Akzent"
+mist = "Morgennebel"
+mist_note = "Hell mit indigoblauem Akzent"
+accent = "Akzentfarbe"
+accent_note = "Die gewählte Farbe gilt für Schalter, Regler und Hervorhebungen; ein erneut gewähltes Design stellt seinen eigenen Akzent wieder her."
+follow_system = "System folgen"
+follow_system_note = "Nach dem Dunkelmodus des installierten Systems wählen"
+night_dark = "Nachts dunkel"
+night_dark_note = "In der gewählten Zeitzone von 07:00 bis 19:00 Morgennebel, sonst Obsidian."

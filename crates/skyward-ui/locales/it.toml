@@ -679,6 +679,7 @@ both_slots = "La nuova versione viene scritta nella partizione recovery dello sl
 reboot_to_use = "Dopo l'aggiornamento, riavvia in recovery per usare la nuova versione."
 
 [settings]
+theme = "Tema"
 light_mode = "Modalità chiara"
 dark_mode = "Modalità scura"
 brightness = "Luminosità"
@@ -725,6 +726,8 @@ computer = "Un computer collegato via cavo riconosce il telefono come porta Qual
 leave = "Per uscire, tieni premuto il tasto di accensione per più di 10 secondi. Questo forza il riavvio del telefono."
 
 [specs]
+compiler = "Compilato da"
+built = "Compilato"
 model = "Modello"
 processor = "Processore"
 ram = "RAM"
@@ -1733,3 +1736,20 @@ title = "Centro di controllo"
 
 [hybrid_images]
 note = "Boot images, system updates and backups in one place."
+
+
+[theme]
+obsidian = "Ossidiana"
+obsidian_note = "Nero con accento verde"
+graphite = "Grafite"
+graphite_note = "Grigio scuro con accento blu"
+midnight = "Mezzanotte"
+midnight_note = "Nero pieno con accento arancione"
+mist = "Nebbia"
+mist_note = "Chiaro con accento indaco"
+accent = "Colore d'accento"
+accent_note = "Il colore scelto vale per interruttori, cursori ed evidenziazioni; riscegliendo un tema torna il suo accento."
+follow_system = "Segui il sistema"
+follow_system_note = "Scegli dal tema scuro del sistema installato"
+night_dark = "Scuro di notte"
+night_dark_note = "Nel fuso orario scelto, Nebbia dalle 07:00 alle 19:00 e Ossidiana altrimenti."

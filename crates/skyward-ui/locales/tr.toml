@@ -674,6 +674,7 @@ both_slots = "Yeni sürüm, bir sonraki açılışta kullanılacak slotun recove
 reboot_to_use = "Güncellemeden sonra yeni sürümü kullanmak için kurtarma moduna yeniden başlatın."
 
 [settings]
+theme = "Tema"
 light_mode = "Açık mod"
 dark_mode = "Koyu mod"
 brightness = "Parlaklık"
@@ -720,6 +721,8 @@ computer = "Kabloyla bağlanan bilgisayar, telefonu Qualcomm 9008 bağlantı nok
 leave = "Çıkmak için güç düğmesini 10 saniyeden uzun basılı tutun. Telefon zorla yeniden başlar."
 
 [specs]
+compiler = "Derleyen"
+built = "Derlenme"
 model = "Model"
 processor = "İşlemci"
 ram = "RAM"
@@ -1717,3 +1720,20 @@ title = "Kontrol merkezi"
 
 [hybrid_images]
 note = "Boot images, system updates and backups in one place."
+
+
+[theme]
+obsidian = "Obsidyen"
+obsidian_note = "Yeşil vurgulu siyah"
+graphite = "Grafit"
+graphite_note = "Mavi vurgulu koyu gri"
+midnight = "Gece Yarısı"
+midnight_note = "Turuncu vurgulu saf siyah"
+mist = "Sis"
+mist_note = "İndigo vurgulu açık"
+accent = "Vurgu rengi"
+accent_note = "Seçilen renk anahtarlar, kaydırıcılar ve vurgular için kullanılır; temayı yeniden seçmek kendi vurgusunu geri getirir."
+follow_system = "Sistemi izle"
+follow_system_note = "Kurulu sistemin karanlık moduna göre seç"
+night_dark = "Gece karanlık"
+night_dark_note = "Seçilen saat diliminde 07:00–19:00 Sis, diğer saatlerde Obsidyen."

@@ -669,6 +669,7 @@ both_slots = "新版本將寫入下次啟動所用槽位的 recovery 分割區�
 reboot_to_use = "更新完成後，重新啟動到復原模式即可使用新版本。"
 
 [settings]
+theme = "主題"
 light_mode = "淺色模式"
 dark_mode = "深色模式"
 brightness = "亮度"
@@ -715,6 +716,8 @@ computer = "用傳輸線連接電腦後，電腦會將手機辨識為高通 9008
 leave = "如需退出，請按住電源鍵 10 秒以上，手機將強制重新啟動。"
 
 [specs]
+compiler = "編譯人員"
+built = "編譯時間"
 model = "裝置型號"
 processor = "處理器"
 ram = "記憶體"
@@ -1701,3 +1704,20 @@ title = "控制中心"
 
 [hybrid_images]
 note = "啟動鏡像、系統更新和備份都集中在這裡。"
+
+
+[theme]
+obsidian = "曜石"
+obsidian_note = "黑底 · 綠強調"
+graphite = "石墨"
+graphite_note = "深灰底 · 藍強調"
+midnight = "極夜"
+midnight_note = "純黑底 · 橙強調"
+mist = "晨霧"
+mist_note = "淺色底 · 靛藍強調"
+accent = "強調色"
+accent_note = "選中的顏色用於開關、滑桿和高亮部分；重新選擇主題會恢復該主題自帶的強調色。"
+follow_system = "跟隨系統"
+follow_system_note = "按安裝系統的深色模式自動選擇"
+night_dark = "夜間自動深色"
+night_dark_note = "按所選時區，07:00–19:00 使用晨霧，其餘時間使用曜石。"

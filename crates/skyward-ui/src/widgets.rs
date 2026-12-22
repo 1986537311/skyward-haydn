@@ -8,7 +8,7 @@ use crate::lang::Lang;
 use crate::line::{self, Line};
 use crate::sprite::Sprite;
 use crate::texts;
-use crate::theme::Theme;
+use crate::theme::{self, ACCENTS, Preset, Theme};
 use std::f32::consts::FRAC_PI_4;
 use unicode_script::{Script, UnicodeScript};
 
@@ -3534,6 +3534,62 @@ pub fn home_tiles(c: &mut Canvas, t: &Theme, f: &Fonts, top: f32, tiles: &[HomeT
     }
     let rows = (tiles.len() as f32 / 2.0).ceil();
     Block { bottom: top + rows * (h + gap) - gap, rows: rects }
+}
+
+/// The theme page's four presets, two to a row: each a card in its own
+/// colours with a small page of them, their name and the line that sums
+/// them up, ringed in the accent colour while chosen.
+pub fn theme_cards(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang, top: f32, chosen: Preset, accent: Option<usize>) -> Block {
+    let m = &t.m;
+    let gap = m.dp(8.0);
+    let w = ((m.w as f32 - m.margin * 2.0 - gap) / 2.0).floor();
+    let h = m.dp(150.0);
+    let mut rects = Vec::new();
+    for (k, preset) in Preset::ALL.iter().enumerate() {
+        let (x, y) = (m.margin + (k % 2) as f32 * (w + gap), top + (k / 2) as f32 * (h + gap));
+        let pal = theme::palette(*preset, accent);
+        c.fill_round_rect(x, y, w, h, m.card_radius, pal.bg);
+        if *preset == chosen {
+            c.stroke_round_rect(x + m.dp(1.0), y + m.dp(1.0), w - m.dp(2.0), h - m.dp(2.0), m.card_radius, m.dp(2.5), t.pal.accent);
+        }
+        // The small page: a card of the preset's own, its bars and a switch
+        // in the accent colour.
+        let (px, py, pw, ph) = (x + m.dp(10.0), y + m.dp(10.0), w - m.dp(20.0), h - m.dp(60.0));
+        c.fill_round_rect(px, py, pw, ph, m.dp(14.0), pal.card);
+        c.fill_round_rect(px + m.dp(10.0), py + m.dp(12.0), pw * 0.46, m.dp(6.0), m.dp(3.0), mix(pal.card, pal.text, 0.72));
+        c.fill_round_rect(px + m.dp(10.0), py + m.dp(24.0), pw * 0.64, m.dp(4.0), m.dp(2.0), mix(pal.card, pal.subtitle, 0.8));
+        let (sw, sh) = (m.dp(26.0), m.dp(15.0));
+        let (sx, sy) = (px + pw - sw - m.dp(10.0), py + ph - sh - m.dp(10.0));
+        c.fill_round_rect(sx, sy, sw, sh, sh / 2.0, pal.accent);
+        c.fill_circle(sx + sw - sh / 2.0, sy + sh / 2.0, sh / 2.0 - m.dp(2.0), Rgba::rgb(255, 255, 255));
+        c.text_top(&f.heading, l.pick(preset.name()), x + m.dp(14.0), y + m.dp(102.0), m.dp(16.0), pal.text, Some(w - m.dp(26.0)));
+        c.text_top(&f.body, l.pick(preset.note()), x + m.dp(14.0), y + m.dp(126.0), m.dp(11.5), pal.subtitle, Some(w - m.dp(26.0)));
+        rects.push(Rect::new(x, y, w, h));
+    }
+    Block { bottom: top + 2.0 * h + gap, rows: rects }
+}
+
+/// The accent colours the theme page offers in one card, a disc each, the
+/// chosen one ringed in the page's own ink.
+pub fn accent_dots(c: &mut Canvas, t: &Theme, f: &Fonts, top: f32, chosen: Option<usize>) -> Block {
+    let m = &t.m;
+    let (x, w) = (m.margin, m.w as f32 - m.margin * 2.0);
+    let h = m.dp(58.0);
+    c.fill_round_rect(x, top, w, h, m.card_radius, t.pal.card);
+    let step = (w - m.dp(24.0)) / ACCENTS.len() as f32;
+    let r = (step * 0.34).min(m.dp(16.0));
+    let mut rects = Vec::new();
+    for (k, ink) in ACCENTS.iter().enumerate() {
+        let cx = x + m.dp(12.0) + step * (k as f32 + 0.5);
+        let cy = top + h / 2.0;
+        c.fill_circle(cx, cy, r, *ink);
+        if chosen == Some(k) {
+            c.stroke_circle(cx, cy, r + m.dp(3.5), m.dp(2.5), t.pal.text);
+        }
+        rects.push(Rect::new(cx - step / 2.0, top, step, h));
+    }
+    let _ = f;
+    Block { bottom: top + h, rows: rects }
 }
 
 #[cfg(test)]

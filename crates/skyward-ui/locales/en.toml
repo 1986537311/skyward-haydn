@@ -765,6 +765,7 @@ both_slots = "The new version goes into the recovery partition of the slot that 
 reboot_to_use = "Once updated, reboot to recovery to use the new version."
 
 [settings]
+theme = "Theme"
 light_mode = "Light mode"
 dark_mode = "Dark mode"
 brightness = "Brightness"
@@ -816,6 +817,8 @@ leave = "To leave, hold the power key for more than 10 seconds, which forces the
 
 # The readings of the About and All specs pages.
 [specs]
+compiler = "Compiler"
+built = "Built"
 model = "Model"
 processor = "Processor"
 ram = "RAM"
@@ -1960,3 +1963,20 @@ title = "Control centre"
 
 [hybrid_images]
 note = "Boot images, system updates and backups in one place."
+
+
+[theme]
+obsidian = "Obsidian"
+obsidian_note = "Black with a green accent"
+graphite = "Graphite"
+graphite_note = "Dark grey with a blue accent"
+midnight = "Midnight"
+midnight_note = "Pure black with an orange accent"
+mist = "Mist"
+mist_note = "Light with an indigo accent"
+accent = "Accent colour"
+accent_note = "The chosen colour is used for switches, sliders and highlights; choosing a theme again restores its own accent."
+follow_system = "Follow the system"
+follow_system_note = "Choose by the installed system's dark mode"
+night_dark = "Dark by night"
+night_dark_note = "In the chosen time zone, Mist from 07:00 to 19:00 and Obsidian otherwise."

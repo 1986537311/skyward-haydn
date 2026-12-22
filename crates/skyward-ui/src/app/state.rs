@@ -1,6 +1,7 @@
 //! What the pages show and the user changes, all in one place.
 
 use crate::canvas::Canvas;
+use crate::theme::Preset;
 use super::*;
 
 /// Something the recovery started without, as it could not be opened or
@@ -27,6 +28,18 @@ pub struct State {
     /// start, where otherwise it is the one the system names.
     pub language_chosen: bool,
     pub dark: bool,
+    /// The theme the pages wear, of the four the theme page offers.
+    pub preset: Preset,
+    /// The accent colour chosen over the theme's own, by its place in
+    /// [`crate::theme::ACCENTS`]; none keeps the theme's own.
+    pub accent: Option<usize>,
+    /// The theme follows the dark mode of the installed system.
+    pub follow_system_dark: bool,
+    /// The theme turns dark by night: Mist from 07:00 to 19:00, Obsidian
+    /// otherwise, in the time zone the clock keeps.
+    pub night_dark: bool,
+    /// Whether the installed system runs its dark mode, once read.
+    pub system_dark: Option<bool>,
     /// The screen's brightness, as a share of the panel's normal maximum.
     pub brightness: f32,
     /// How long the screen stays on with nothing touched, by its place in
@@ -361,6 +374,11 @@ impl Default for State {
             lang: Lang::Hans,
             language_chosen: false,
             dark: false,
+            preset: Preset::Mist,
+            accent: None,
+            follow_system_dark: false,
+            night_dark: false,
+            system_dark: None,
             brightness: START_BRIGHTNESS,
             // Two minutes.
             screen_off: 3,

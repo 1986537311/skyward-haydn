@@ -684,6 +684,7 @@ both_slots = "Nowa wersja trafia na partycję recovery slotu, który uruchomi si
 reboot_to_use = "Po aktualizacji zrestartuj do recovery, aby korzystać z nowej wersji."
 
 [settings]
+theme = "Motyw"
 light_mode = "Tryb jasny"
 dark_mode = "Tryb ciemny"
 brightness = "Jasność"
@@ -730,6 +731,8 @@ computer = "Komputer podłączony kablem rozpoznaje telefon jako port Qualcomm 9
 leave = "Aby wyjść, przytrzymaj przycisk zasilania dłużej niż 10 sekund. Wymusi to restart telefonu."
 
 [specs]
+compiler = "Zbudował"
+built = "Zbudowano"
 model = "Model"
 processor = "Procesor"
 ram = "RAM"
@@ -1749,3 +1752,20 @@ title = "Centrum sterowania"
 
 [hybrid_images]
 note = "Boot images, system updates and backups in one place."
+
+
+[theme]
+obsidian = "Obsydian"
+obsidian_note = "Czerń z zielonym akcentem"
+graphite = "Grafit"
+graphite_note = "Ciemny szary z niebieskim akcentem"
+midnight = "Północ"
+midnight_note = "Czerń z pomarańczowym akcentem"
+mist = "Mgła"
+mist_note = "Jasny z indygo akcentem"
+accent = "Kolor akcentu"
+accent_note = "Wybrany kolor stosuje się do przełączników, suwaków i podświetleń; ponowny wybór motywu przywraca jego akcent."
+follow_system = "Zgodnie z systemem"
+follow_system_note = "Wybierz według ciemnego trybu zainstalowanego systemu"
+night_dark = "Ciemny w nocy"
+night_dark_note = "W wybranej strefie czasowej od 07:00 do 19:00 Mgła, w pozostałych porach Obsydian."

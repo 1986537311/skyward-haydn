@@ -679,6 +679,7 @@ both_slots = "La nouvelle version est écrite dans la partition recovery du slot
 reboot_to_use = "Une fois la mise à jour terminée, redémarrez en recovery pour utiliser la nouvelle version."
 
 [settings]
+theme = "Thème"
 light_mode = "Mode clair"
 dark_mode = "Mode sombre"
 brightness = "Luminosité"
@@ -725,6 +726,8 @@ computer = "Un ordinateur relié par câble reconnaît le téléphone comme un p
 leave = "Pour en sortir, maintenez le bouton Marche/Arrêt plus de 10 secondes, ce qui force le redémarrage du téléphone."
 
 [specs]
+compiler = "Compilé par"
+built = "Compilé"
 model = "Modèle"
 processor = "Processeur"
 ram = "RAM"
@@ -1733,3 +1736,20 @@ title = "Centre de contrôle"
 
 [hybrid_images]
 note = "Boot images, system updates and backups in one place."
+
+
+[theme]
+obsidian = "Obsidienne"
+obsidian_note = "Noir avec accent vert"
+graphite = "Graphite"
+graphite_note = "Gris foncé avec accent bleu"
+midnight = "Minuit"
+midnight_note = "Noir profond avec accent orange"
+mist = "Brume"
+mist_note = "Clair avec accent indigo"
+accent = "Couleur d'accent"
+accent_note = "La couleur choisie s'applique aux interrupteurs, curseurs et surlignages ; choisir de nouveau un thème rétablit son accent."
+follow_system = "Suivre le système"
+follow_system_note = "Choisir selon le mode sombre du système installé"
+night_dark = "Sombre la nuit"
+night_dark_note = "Dans le fuseau choisi, Brume de 07:00 à 19:00 et Obsidienne le reste."

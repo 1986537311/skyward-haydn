@@ -37,3 +37,6 @@ pub use lang::Lang;
 pub use pages::Ctx;
 pub use surface::Surface;
 pub use theme::Theme;
+
+/// The moment the crate was built, in UTC, as the About page shows it.
+pub const BUILD_TIME: &str = env!("SKYWARD_BUILD_TIME");

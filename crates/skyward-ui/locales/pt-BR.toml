@@ -679,6 +679,7 @@ both_slots = "A nova versão vai para a partição recovery do slot que inicia e
 reboot_to_use = "Depois de atualizar, reinicie no recovery para usar a nova versão."
 
 [settings]
+theme = "Tema"
 light_mode = "Modo claro"
 dark_mode = "Modo escuro"
 brightness = "Brilho"
@@ -725,6 +726,8 @@ computer = "Um computador conectado por cabo reconhece o telefone como uma porta
 leave = "Para sair, segure o botão liga/desliga por mais de 10 segundos. Isso força o telefone a reiniciar."
 
 [specs]
+compiler = "Compilado por"
+built = "Compilado"
 model = "Modelo"
 processor = "Processador"
 ram = "RAM"
@@ -1733,3 +1736,20 @@ title = "Central de controle"
 
 [hybrid_images]
 note = "Boot images, system updates and backups in one place."
+
+
+[theme]
+obsidian = "Obsidiana"
+obsidian_note = "Preto com destaque verde"
+graphite = "Grafite"
+graphite_note = "Cinza-escuro com destaque azul"
+midnight = "Meia-noite"
+midnight_note = "Preto puro com destaque laranja"
+mist = "Névoa"
+mist_note = "Claro com destaque índigo"
+accent = "Cor de destaque"
+accent_note = "A cor escolhida vale para interruptores, controles deslizantes e destaques; escolher o tema de novo restaura o destaque dele."
+follow_system = "Seguir o sistema"
+follow_system_note = "Escolher pelo modo escuro do sistema instalado"
+night_dark = "Escuro à noite"
+night_dark_note = "No fuso escolhido, Névoa das 07:00 às 19:00 e Obsidiana nas outras horas."

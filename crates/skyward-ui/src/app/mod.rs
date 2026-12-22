@@ -22,7 +22,7 @@ use crate::search;
 use crate::settings::Settings;
 use crate::term::{self, Term, TermKey};
 use crate::texts;
-use crate::theme::Theme;
+use crate::theme::{Preset, Theme};
 use crate::widgets::{self, Bar, Bolt, Cap, Layer, WlanMark};
 use skyward_apps::App as InstalledApp;
 use skyward_info::DeviceInfo;
@@ -106,6 +106,8 @@ pub enum Screen {
     /// the data partition opens and the pages come up.
     Splash,
     Settings,
+    /// The theme's presets, accent colour and switches.
+    Theme,
     Reboot,
     Wipe,
     /// A factory reset: what it leaves of internal storage, what it erases
@@ -312,6 +314,10 @@ pub enum Action {
     OpenData,
     Back,
     Theme { dark: bool },
+    /// The theme preset chosen on the theme page.
+    Preset(Preset),
+    /// The accent colour chosen on the theme page; none restores the preset's own.
+    Accent(Option<usize>),
     Toggle(Switch),
     RebootTarget(usize),
     /// Choose or leave out what the wipe page erases.
@@ -1720,11 +1726,23 @@ impl App {
 
     pub fn theme(&self) -> Theme {
         let w = self.pane_w();
-        if self.state.dark {
-            Theme::dark(w, self.h, self.px_per_dp)
-        } else {
-            Theme::light(w, self.h, self.px_per_dp)
+        Theme::of(self.theme_preset(), self.state.accent, w, self.h, self.px_per_dp)
+    }
+
+    /// The theme preset the pages are drawn in: the one chosen, unless the
+    /// theme turns dark by night or follows the installed system's dark mode.
+    fn theme_preset(&self) -> Preset {
+        if self.state.night_dark {
+            let offset = fmt::utc_offset_seconds(self.state.now, self.state.zone());
+            let hour = (self.state.now + offset as i64).div_euclid(3600).rem_euclid(24);
+            return if (7..19).contains(&hour) { Preset::Mist } else { Preset::Obsidian };
         }
+        if self.state.follow_system_dark
+            && let Some(dark) = self.state.system_dark
+        {
+            return if dark { Preset::Obsidian } else { Preset::Mist };
+        }
+        self.state.preset
     }
 
     pub fn screen(&self) -> Screen {
@@ -2045,6 +2063,14 @@ impl App {
 
     /// The owner's name: the nickname the phone's account keeps of its
     /// user, taken once the data partition has opened.
+    /// The installed system's dark mode, once read from the data partition.
+    pub fn set_system_dark(&mut self, dark: Option<bool>) {
+        if self.state.system_dark != dark {
+            self.state.system_dark = dark;
+            self.refresh();
+        }
+    }
+
     pub fn set_owner(&mut self, owner: Option<String>) {
         self.state.owner = owner;
         self.refresh();

@@ -679,6 +679,7 @@ both_slots = "La nueva versión se escribe en la partición recovery de la ranur
 reboot_to_use = "Después de actualizar, reinicia en recovery para usar la nueva versión."
 
 [settings]
+theme = "Tema"
 light_mode = "Modo claro"
 dark_mode = "Modo oscuro"
 brightness = "Brillo"
@@ -725,6 +726,8 @@ computer = "Una computadora conectada por cable reconoce el teléfono como un pu
 leave = "Para salir, mantén presionado el botón de encendido durante más de 10 segundos. Esto fuerza el reinicio del teléfono."
 
 [specs]
+compiler = "Compilado por"
+built = "Compilado"
 model = "Modelo"
 processor = "Procesador"
 ram = "RAM"
@@ -1733,3 +1736,20 @@ title = "Centro de control"
 
 [hybrid_images]
 note = "Boot images, system updates and backups in one place."
+
+
+[theme]
+obsidian = "Obsidiana"
+obsidian_note = "Negro con acento verde"
+graphite = "Grafito"
+graphite_note = "Gris oscuro con acento azul"
+midnight = "Medianoche"
+midnight_note = "Negro absoluto con acento naranja"
+mist = "Niebla"
+mist_note = "Claro con acento índigo"
+accent = "Color de acento"
+accent_note = "El color elegido se usa en interruptores, deslizadores y resaltados; elegir de nuevo un tema restaura su acento."
+follow_system = "Seguir el sistema"
+follow_system_note = "Elegir según el modo oscuro del sistema instalado"
+night_dark = "Oscuro de noche"
+night_dark_note = "En la zona horaria elegida, Niebla de 07:00 a 19:00 y Obsidiana el resto del día."

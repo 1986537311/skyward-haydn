@@ -63,6 +63,10 @@ pub enum Switch {
     KeepBackups,
     /// Leave the second system when a factory reset keeps files.
     KeepSystems,
+    /// The theme follows the installed system's dark mode.
+    FollowDark,
+    /// The theme turns dark by night.
+    NightDark,
 }
 
 /// A log the logs page exports.
@@ -537,14 +541,37 @@ mod tests {
     }
 
     #[test]
-    fn theme_previews_switch_the_theme() {
+    fn the_theme_page_chooses_a_theme_its_accent_and_the_two_automatic_modes() {
+        use crate::theme::Preset;
         let (f, i) = (fonts(), info());
         let mut app = App::new(Screen::Settings, W, H, PPD);
-        tap(&mut app, &f, &i, Action::Theme { dark: true });
-        assert!(app.state.dark);
-        assert!(app.theme().dark);
-        tap(&mut app, &f, &i, Action::Theme { dark: false });
-        assert!(!app.state.dark);
+        assert!(tap(&mut app, &f, &i, Action::Open(Screen::Theme)).is_empty());
+        assert_eq!(app.screen(), Screen::Theme);
+        tap(&mut app, &f, &i, Action::Preset(Preset::Obsidian));
+        assert_eq!(app.state.preset, Preset::Obsidian);
+        assert!(app.state.dark && app.theme().dark);
+        tap(&mut app, &f, &i, Action::Accent(Some(2)));
+        assert_eq!(app.state.accent, Some(2));
+        assert_eq!(app.theme().pal.accent, crate::theme::ACCENTS[2], "the switches and highlights take it");
+        tap(&mut app, &f, &i, Action::Preset(Preset::Mist));
+        assert_eq!(app.state.accent, None, "choosing a theme again restores its own accent");
+        assert!(!app.state.dark && !app.theme().dark);
+        // By night the theme follows the hour in the zone the clock keeps.
+        app.state.night_dark = true;
+        for unix in [0i64, 10 * 3600, 15 * 3600, 20 * 3600] {
+            app.set_now(unix);
+            let offset = crate::fmt::utc_offset_seconds(unix, app.state.zone());
+            let hour = (unix + offset as i64).div_euclid(3600).rem_euclid(24);
+            assert_eq!(app.theme().dark, !(7..19).contains(&hour), "by the hour in the zone the clock keeps: {hour}");
+        }
+        // Followed, the installed system's dark mode picks the theme.
+        app.state.night_dark = false;
+        app.state.follow_system_dark = true;
+        app.state.preset = Preset::Obsidian;
+        app.set_system_dark(Some(false));
+        assert!(!app.theme().dark, "a light system gives the light theme");
+        app.set_system_dark(Some(true));
+        assert!(app.theme().dark, "a dark system gives the dark theme");
     }
 
     #[test]

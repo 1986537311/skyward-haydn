@@ -1091,6 +1091,27 @@ fn owner_name() -> Option<String> {
     None
 }
 
+/// The installed system's dark mode, from the setting its settings
+/// provider keeps for user 0: `ui_night_mode` is 1 off and 2 on, 0 as the
+/// hour has it. None where the record cannot be read, or names neither.
+fn system_dark() -> Option<bool> {
+    let text = fs::read_to_string("/data/system/users/0/settings_secure.xml").ok()?;
+    let mut rest = text.as_str();
+    while let Some(at) = rest.find("ui_night_mode") {
+        let tail = &rest[at..];
+        let window = tail.get(..tail.len().min(240)).unwrap_or(tail);
+        if let Some(value) = window.find("value=\"").and_then(|v| window.get(v + 7..)).and_then(|v| v.split('"').next()) {
+            match value {
+                "1" => return Some(false),
+                "2" => return Some(true),
+                _ => {}
+            }
+        }
+        rest = tail.get(11..).unwrap_or("");
+    }
+    None
+}
+
 /// Show what the data partition still keeps closed: the first user whose
 /// own files wait on a screen lock they set themselves, with the control
 /// that lock is answered with, or nothing. Users whose credential the phone
@@ -1121,6 +1142,7 @@ fn show_closed(app: &mut App, closed: &[Closed], now: u64) -> Result<()> {
     if waiting.is_none() {
         app.set_avatar_bytes(owner_avatar());
         app.set_owner(owner_name());
+        app.set_system_dark(system_dark());
     }
     if let Some((user, _)) = waiting
         && let Some(left) = decrypt::held_off(user)?

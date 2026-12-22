@@ -6,6 +6,7 @@
 //! name, so a later version that lists them otherwise reads them the same.
 
 use crate::app::{Place, State, SystemZone, SCREEN_OFF, TIME_ZONES};
+use crate::theme::{ACCENTS, Preset};
 use crate::Lang;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -41,6 +42,18 @@ pub struct Settings {
     /// The light pages, which a recovery starts with until the dark theme
     /// is chosen.
     pub dark: bool,
+    /// The theme preset chosen on the theme page, by its tag; none leaves
+    /// the theme the dark flag names.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preset: Option<String>,
+    /// The accent colour chosen over the preset's own, by its place in the
+    /// theme page's row; none keeps the preset's own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub accent: Option<usize>,
+    /// The theme follows the installed system's dark mode.
+    pub follow_system_dark: bool,
+    /// The theme turns dark by night.
+    pub night_dark: bool,
     /// The screen's brightness, as a share of the panel's normal maximum:
     /// the light itself, wherever the slider's scale has it.
     pub brightness: f32,
@@ -145,6 +158,10 @@ impl Settings {
             language: state.language_chosen.then(|| state.lang.tag().to_string()),
             spoken: Some(state.lang.tag().to_string()),
             dark: state.dark,
+            preset: (state.preset != if state.dark { Preset::Obsidian } else { Preset::Mist }).then(|| state.preset.tag().to_string()),
+            accent: state.accent,
+            follow_system_dark: state.follow_system_dark,
+            night_dark: state.night_dark,
             brightness: state.brightness,
             screen_off: SCREEN_OFF[state.screen_off].map_or(0, |ms| ms / 1000),
             follow_system_time_zone: state.follow_system_zone,
@@ -205,7 +222,11 @@ impl Settings {
             state.lang = lang;
             state.language_chosen = true;
         }
-        state.dark = self.dark;
+        state.preset = self.preset.as_deref().and_then(Preset::from_tag).unwrap_or(if self.dark { Preset::Obsidian } else { Preset::Mist });
+        state.dark = state.preset.dark();
+        state.accent = self.accent.filter(|&at| at < ACCENTS.len());
+        state.follow_system_dark = self.follow_system_dark;
+        state.night_dark = self.night_dark;
         if (0.0..=1.0).contains(&self.brightness) {
             state.brightness = self.brightness;
         }
@@ -380,6 +401,10 @@ mod tests {
             lang: Lang::En,
             language_chosen: true,
             dark: true,
+            preset: Preset::Graphite,
+            accent: Some(3),
+            follow_system_dark: true,
+            night_dark: true,
             brightness: 0.7,
             screen_off: 6,
             follow_system_zone: false,

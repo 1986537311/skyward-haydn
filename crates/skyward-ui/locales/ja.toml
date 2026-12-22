@@ -669,6 +669,7 @@ both_slots = "新しいバージョンは、次回起動するスロットの re
 reboot_to_use = "アップデート後、リカバリモードへ再起動すると新しいバージョンを使用できます。"
 
 [settings]
+theme = "テーマ"
 light_mode = "ライトモード"
 dark_mode = "ダークモード"
 brightness = "明るさ"
@@ -715,6 +716,8 @@ computer = "ケーブルでパソコンに接続すると、Qualcomm 9008 ポー
 leave = "終了するには、電源ボタンを 10 秒以上長押しして、強制的に再起動してください。"
 
 [specs]
+compiler = "ビルド担当"
+built = "ビルド日時"
 model = "モデル"
 processor = "プロセッサ"
 ram = "RAM"
@@ -1701,3 +1704,20 @@ title = "コントロールセンター"
 
 [hybrid_images]
 note = "Boot images, system updates and backups in one place."
+
+
+[theme]
+obsidian = "オブシディアン"
+obsidian_note = "黒地に緑のアクセント"
+graphite = "グラファイト"
+graphite_note = "濃いグレーに青のアクセント"
+midnight = "ミッドナイト"
+midnight_note = "真っ黒にオレンジのアクセント"
+mist = "ミスト"
+mist_note = "明るい地に藍色のアクセント"
+accent = "アクセントカラー"
+accent_note = "選んだ色はスイッチ、スライダー、ハイライトに使われます。テーマを選び直すと、そのテーマ本来のアクセントに戻ります。"
+follow_system = "システムに合わせる"
+follow_system_note = "システムのダークモードに合わせて自動で選ぶ"
+night_dark = "夜間の自動ダーク"
+night_dark_note = "選択したタイムゾーンで、07:00–19:00 はミスト、それ以外はオブシディアン。"

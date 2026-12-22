@@ -669,6 +669,7 @@ both_slots = "Versi baru ditulis ke partisi recovery slot yang digunakan pada bo
 reboot_to_use = "Setelah diupdate, mulai ulang ke recovery untuk menggunakan versi baru."
 
 [settings]
+theme = "Tema"
 light_mode = "Mode terang"
 dark_mode = "Mode gelap"
 brightness = "Kecerahan"
@@ -715,6 +716,8 @@ computer = "Komputer yang terhubung dengan kabel mengenali ponsel sebagai port Q
 leave = "Untuk keluar, tahan tombol daya lebih dari 10 detik. Ponsel akan dipaksa mulai ulang."
 
 [specs]
+compiler = "Dibangun oleh"
+built = "Waktu build"
 model = "Model"
 processor = "Prosesor"
 ram = "RAM"
@@ -1701,3 +1704,20 @@ title = "Pusat kontrol"
 
 [hybrid_images]
 note = "Boot images, system updates and backups in one place."
+
+
+[theme]
+obsidian = "Obsidian"
+obsidian_note = "Hitam dengan aksen hijau"
+graphite = "Grafit"
+graphite_note = "Abu-abu gelap dengan aksen biru"
+midnight = "Tengah malam"
+midnight_note = "Hitam pekat dengan aksen oranye"
+mist = "Kabut"
+mist_note = "Terang dengan aksen indigo"
+accent = "Warna aksen"
+accent_note = "Warna terpilih dipakai untuk sakelar, penggeser, dan sorotan; memilih tema lagi mengembalikan aksen bawaannya."
+follow_system = "Ikuti sistem"
+follow_system_note = "Pilih sesuai mode gelap sistem terpasang"
+night_dark = "Gelap saat malam"
+night_dark_note = "Di zona waktu terpilih, Kabut dari 07:00–19:00 dan Obsidian di luar itu."

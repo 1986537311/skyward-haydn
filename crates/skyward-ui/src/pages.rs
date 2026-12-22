@@ -17,7 +17,7 @@ use crate::lang::{same, Lang, Text};
 use crate::search;
 use crate::term::{self, Term};
 use crate::texts;
-use crate::theme::Theme;
+use crate::theme::{ACCENTS, Preset, Theme};
 use crate::icons::{self, Icon};
 use crate::widgets::{self, Caption, Detail, DockButton, Fact, Outline, Row, Spec, SystemCard, SystemMark, Tone, Trail};
 use skyward_info::{Charge, DeviceInfo, VERSION};
@@ -70,6 +70,7 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::Home => home(cx),
         Screen::Splash => splash(cx),
         Screen::Settings => settings(cx),
+        Screen::Theme => theme(cx),
         Screen::Reboot => reboot(cx),
         Screen::Wipe => wipe(cx),
         Screen::FactoryReset => reset(cx),
@@ -449,15 +450,40 @@ fn update_value(cx: &Ctx) -> &'static str {
     fmt::update_value(l, &s.update)
 }
 
+/// The theme page: the four themes as cards, the accent colour switches and
+/// highlights take, and the two switches that choose the theme by the
+/// installed system's dark mode or by the hour.
+pub fn theme(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut c = long_page(cx);
+    let mut out = Vec::new();
+    let top = t.m.content_top;
+    let cards = widgets::theme_cards(&mut c, t, f, l, top + t.m.dp(8.9), s.preset, s.accent);
+    out.extend(hits(&cards.rows, &Preset::ALL.map(Action::Preset)));
+    let y = widgets::section(&mut c, t, f, cards.bottom, l.pick(texts::theme::ACCENT));
+    let dots = widgets::accent_dots(&mut c, t, f, y, s.accent);
+    let picks: Vec<Action> = (0..ACCENTS.len()).map(|k| Action::Accent(Some(k))).collect();
+    out.extend(hits(&dots.rows, &picks));
+    let y = widgets::footnote(&mut c, t, f, dots.bottom, l.pick(texts::theme::ACCENT_NOTE));
+    let switches = widgets::list(&mut c, t, f, y, &[
+        Row::new(l.pick(texts::theme::FOLLOW_SYSTEM)).subtitle(l.pick(texts::theme::FOLLOW_SYSTEM_NOTE)).trail(Trail::Switch(s.follow_system_dark)),
+        Row::new(l.pick(texts::theme::NIGHT_DARK)).subtitle(l.pick(texts::theme::NIGHT_DARK_NOTE)).trail(Trail::Switch(s.night_dark)),
+    ]);
+    out.extend(hits(&switches.rows, &[Action::Toggle(Switch::FollowDark), Action::Toggle(Switch::NightDark)]));
+    Frame::new(t, fit(c, t, switches.bottom), out, l.pick(texts::settings::THEME), top)
+}
+
 /// Preferences, opening with the stock「显示与亮度」theme previews.
 pub fn settings(cx: &Ctx) -> Frame {
     let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
     let mut c = long_page(cx);
     let mut out = Vec::new();
     let top = t.m.content_top;
-    let themes = widgets::theme_picker(&mut c, t, f, l, top + t.m.dp(8.9));
-    out.extend(hits(&themes.rows, &[Action::Theme { dark: false }, Action::Theme { dark: true }]));
-    let mut y = widgets::section(&mut c, t, f, themes.bottom, l.pick(texts::settings::BRIGHTNESS));
+    let theme_row = widgets::list(&mut c, t, f, top + t.m.dp(8.9), &[
+        Row::new(l.pick(texts::settings::THEME)).icon(BLUE, Icon::Gear).trail(Trail::Value(l.pick(s.preset.name()))),
+    ]);
+    out.extend(hits(&theme_row.rows, &[Action::Open(Screen::Theme)]));
+    let mut y = widgets::section(&mut c, t, f, theme_row.bottom, l.pick(texts::settings::BRIGHTNESS));
     let off = fmt::screen_off(l, SCREEN_OFF[s.screen_off]);
     let below = Row::new(l.pick(texts::page::SCREEN_TIMEOUT)).trail(Trail::Value(&off));
     let slider = widgets::slider_card(&mut c, t, f, y, Caption::Sun, l.pick(texts::settings::SCREEN_BRIGHTNESS), slider_place(s.brightness), Some(below));
@@ -617,6 +643,9 @@ pub fn mount(cx: &Ctx) -> Frame {
 /// page names them under its version.
 const AUTHOR: &str = "© 2026 Kirk Lin && venti1112 && hxl";
 
+/// Who built the recovery, as the About page names them.
+const COMPILER: &str = "hxl";
+
 /// About this device, modelled on the stock「我的设备」: the wordmark, the
 /// version and its author over a moving colour field, and the summary,
 /// hardware and link cards scrolling over it. Only the cards are drawn
@@ -686,6 +715,8 @@ fn about_cards(cx: &Ctx, c: &mut Canvas) -> (Vec<Hit>, f32, f32) {
     if let Some(p) = i.panel {
         specs.push((l.pick(texts::specs::RESOLUTION), fmt::panel(p)));
     }
+    specs.push((l.pick(texts::specs::COMPILER), COMPILER.to_string()));
+    specs.push((l.pick(texts::specs::BUILT), crate::BUILD_TIME.to_string()));
     let y = widgets::spec_card(c, t, f, summary.bottom + m.card_gap, &fmt::model_lines(&i.model), &specs, &tone);
     let links = widgets::list_toned(c, t, f, y + m.card_gap, &[Row::new(l.pick(texts::page::SPECS)), Row::new(l.pick(texts::page::LOGS))], &tone);
     out.extend(hits(&links.rows, &[Action::Open(Screen::Specs), Action::Open(Screen::Logs)]));

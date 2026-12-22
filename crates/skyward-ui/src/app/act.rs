@@ -72,8 +72,27 @@ impl App {
             }
             Action::Back | Action::CloseSearch => return self.back(now),
             Action::Theme { dark } => {
-                if self.state.dark != dark {
+                let preset = if dark { Preset::Obsidian } else { Preset::Mist };
+                if self.state.preset != preset {
+                    self.state.preset = preset;
                     self.state.dark = dark;
+                    self.state.accent = None;
+                    self.refresh();
+                }
+            }
+            // The theme page's presets: the chosen one restores the theme's
+            // own accent colour, as the page says.
+            Action::Preset(preset) => {
+                if self.state.preset != preset {
+                    self.state.preset = preset;
+                    self.state.dark = preset.dark();
+                    self.state.accent = None;
+                    self.refresh();
+                }
+            }
+            Action::Accent(accent) => {
+                if self.state.accent != accent {
+                    self.state.accent = accent;
                     self.refresh();
                 }
             }
@@ -114,6 +133,8 @@ impl App {
                     Switch::ShowPassword => &mut self.state.show_password,
                     Switch::KeepBackups => &mut self.state.keep_backups,
                     Switch::KeepSystems => &mut self.state.keep_systems,
+                    Switch::FollowDark => &mut self.state.follow_system_dark,
+                    Switch::NightDark => &mut self.state.night_dark,
                     Switch::Wlan | Switch::SystemTimeZone => unreachable!("the switch is turned above"),
                 };
                 *on = !*on;

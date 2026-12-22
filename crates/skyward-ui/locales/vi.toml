@@ -674,6 +674,7 @@ both_slots = "Phiên bản mới được ghi vào phân vùng recovery của kh
 reboot_to_use = "Sau khi cập nhật, hãy khởi động lại vào recovery để dùng phiên bản mới."
 
 [settings]
+theme = "Chủ đề"
 light_mode = "Chế độ sáng"
 dark_mode = "Chế độ tối"
 brightness = "Độ sáng"
@@ -720,6 +721,8 @@ computer = "Máy tính nối bằng cáp nhận điện thoại là cổng Qualc
 leave = "Để thoát, nhấn giữ nút nguồn hơn 10 giây. Điện thoại sẽ buộc khởi động lại."
 
 [specs]
+compiler = "Người biên dịch"
+built = "Thời gian biên dịch"
 model = "Kiểu máy"
 processor = "Bộ xử lý"
 ram = "RAM"
@@ -1717,3 +1720,20 @@ title = "Trung tâm điều khiển"
 
 [hybrid_images]
 note = "Boot images, system updates and backups in one place."
+
+
+[theme]
+obsidian = "Hắc Diện"
+obsidian_note = "Nền đen, nhấn xanh lá"
+graphite = "Than Chì"
+graphite_note = "Xám đậm, nhấn xanh dương"
+midnight = "Nửa Đêm"
+midnight_note = "Đen tuyệt đối, nhấn cam"
+mist = "Sương Mù"
+mist_note = "Nền sáng, nhấn chàm"
+accent = "Màu nhấn"
+accent_note = "Màu đã chọn dùng cho công tắc, thanh trượt và phần sáng; chọn lại chủ đề sẽ khôi phục màu nhấn của nó."
+follow_system = "Theo hệ thống"
+follow_system_note = "Chọn theo chế độ tối của hệ thống đã cài"
+night_dark = "Tối vào ban đêm"
+night_dark_note = "Theo múi giờ đã chọn, Sương Mù từ 07:00–19:00, thời gian còn lại là Hắc Diện."

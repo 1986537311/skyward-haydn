@@ -1,4 +1,6 @@
 use crate::color::{over, Rgba};
+use crate::lang::Text;
+use crate::texts;
 use crate::glow::{self, Glow};
 
 #[derive(Clone, Copy)]
@@ -183,6 +185,13 @@ impl Theme {
 
     pub fn dark(w: u32, h: u32, px_per_dp: f32) -> Self {
         Theme { pal: DARK, hero: DARK_HERO, m: metrics(w, h, px_per_dp), dark: true }
+    }
+
+    /// The theme of `preset`, its accent colour the one at `accent` in
+    /// [`ACCENTS`], or the preset's own where none is chosen.
+    pub fn of(preset: Preset, accent: Option<usize>, w: u32, h: u32, px_per_dp: f32) -> Self {
+        let hero = if preset.dark() { DARK_HERO } else { LIGHT_HERO };
+        Theme { pal: palette(preset, accent), hero, m: metrics(w, h, px_per_dp), dark: preset.dark() }
     }
 
     /// This theme with every card as it shows behind a row held down.
@@ -384,6 +393,111 @@ const DARK_HERO: Hero = Hero {
     value: Rgba::rgb(157, 161, 188),
     chevron: Rgba::rgb(118, 122, 160),
 };
+
+
+/// The themes the settings page offers, in the order it lists them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Preset {
+    /// A black page with a green accent.
+    Obsidian,
+    /// A graphite page with a blue accent.
+    Graphite,
+    /// A pitch black page with an orange accent.
+    Midnight,
+    /// A light page with an indigo accent.
+    Mist,
+}
+
+impl Preset {
+    pub const ALL: [Preset; 4] = [Preset::Obsidian, Preset::Graphite, Preset::Midnight, Preset::Mist];
+
+    /// Whether the pages are dark.
+    pub const fn dark(self) -> bool {
+        !matches!(self, Preset::Mist)
+    }
+
+    /// Its place in [`Preset::ALL`].
+    pub const fn index(self) -> usize {
+        match self {
+            Preset::Obsidian => 0,
+            Preset::Graphite => 1,
+            Preset::Midnight => 2,
+            Preset::Mist => 3,
+        }
+    }
+
+    /// Its name in the settings file.
+    pub const fn tag(self) -> &'static str {
+        match self {
+            Preset::Obsidian => "obsidian",
+            Preset::Graphite => "graphite",
+            Preset::Midnight => "midnight",
+            Preset::Mist => "mist",
+        }
+    }
+
+    /// The preset the settings file names `tag`, if it names one.
+    pub fn from_tag(tag: &str) -> Option<Preset> {
+        Preset::ALL.into_iter().find(|preset| preset.tag() == tag)
+    }
+
+    /// Its name on the theme page.
+    pub fn name(self) -> Text {
+        match self {
+            Preset::Obsidian => texts::theme::OBSIDIAN,
+            Preset::Graphite => texts::theme::GRAPHITE,
+            Preset::Midnight => texts::theme::MIDNIGHT,
+            Preset::Mist => texts::theme::MIST,
+        }
+    }
+
+    /// The line under its name on the theme page.
+    pub fn note(self) -> Text {
+        match self {
+            Preset::Obsidian => texts::theme::OBSIDIAN_NOTE,
+            Preset::Graphite => texts::theme::GRAPHITE_NOTE,
+            Preset::Midnight => texts::theme::MIDNIGHT_NOTE,
+            Preset::Mist => texts::theme::MIST_NOTE,
+        }
+    }
+}
+
+/// The accent colours the theme page offers, in the order it shows them: the
+/// colour the switches, sliders and highlighted parts take.
+pub const ACCENTS: [Rgba; 8] = [
+    Rgba::rgb(0x5b, 0x8f, 0xf9),
+    Rgba::rgb(0x3d, 0xcf, 0x87),
+    Rgba::rgb(0x8f, 0x7b, 0xf5),
+    Rgba::rgb(0xff, 0x9f, 0x43),
+    Rgba::rgb(0xf9, 0x72, 0xb0),
+    Rgba::rgb(0xff, 0x6b, 0x6b),
+    Rgba::rgb(0x2e, 0xc4, 0xc0),
+    Rgba::rgb(0xff, 0xc9, 0x3d),
+];
+
+// The four themes, on the light and dark palettes the pages were drawn
+// from: Obsidian black with green, Graphite the dark pages, Midnight pure
+// black with orange, Mist the light pages with indigo.
+const OBSIDIAN: Palette = Palette { bg: Rgba::rgb(0, 0, 0), card: Rgba::rgb(28, 28, 30), accent: Rgba::rgb(48, 209, 88), ..DARK };
+
+const MIDNIGHT: Palette = Palette { bg: Rgba::rgb(0, 0, 0), card: Rgba::rgb(14, 14, 16), accent: Rgba::rgb(255, 159, 10), ..DARK };
+
+const MIST: Palette = Palette { accent: Rgba::rgb(88, 86, 214), ..LIGHT };
+
+/// The palette of preset, its accent colour the one at ccent in
+/// [ACCENTS], or the preset's own where none is chosen.
+pub fn palette(preset: Preset, accent: Option<usize>) -> Palette {
+    let mut pal = match preset {
+        Preset::Obsidian => OBSIDIAN,
+        Preset::Graphite => DARK,
+        Preset::Midnight => MIDNIGHT,
+        Preset::Mist => MIST,
+    };
+    if let Some(at) = accent {
+        pal.accent = ACCENTS[at % ACCENTS.len()];
+    }
+    pal
+}
 
 #[cfg(test)]
 mod tests {
